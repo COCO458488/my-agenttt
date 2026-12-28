@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>현황판 — 주가 상황에 따른 기분상태 맞추기</title>
+<title>현황판 — 웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</title>
 <style>
   :root {
     --ink: #e5e7eb;
@@ -206,13 +206,13 @@
 <main>
   <header>
     <p class="eyebrow">현황판</p>
-    <h1>주가 상황에 따른 기분상태 맞추기</h1>
-    <p class="lead">과제 진행 상황을 한 화면에서 보는 현황판이에요. 큰 뼈대는 유지하면서 새 목적(웹 거래소 접속 시간 기반 팝업·매매 시간 시각화)에 맞춰 내용을 바꿨어요. Day 2~Day 4는 완료, Day 5~Day 6은 예정이에요.</p>
+    <h1>웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</h1>
+    <p class="lead">과제 진행 상황을 한 화면에서 보는 현황판이에요. 큰 뼈대는 유지하면서 새 목적(웹 거래소 접속 시간 기반 팝업·접속 시간 시각화)에 맞춰 내용을 바꿨어요. Day 2~Day 4는 완료, Day 5~Day 6은 예정이에요.</p>
   </header>
 
   <section>
     <h2><span class="num">1.</span>과제 한 줄</h2>
-    <p class="one-line"><strong>「웹 거래소 접속 시간 기반 안내·경고 팝업 및 매매 시간 시각화」 과제 — 담당: 문서 담당</strong></p>
+    <p class="one-line"><strong>「웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화」 과제 — 담당: 문서 담당</strong></p>
   </section>
 
   <section>
@@ -245,13 +245,7 @@
             <td data-label="재는 방법">설정된 임계값 대비 실제 팝업 표시 시점 확인</td>
             <td data-label="점수"><span class="pending">아직</span></td>
           </tr>
-          <tr>
-            <th scope="row" data-label="지표">매매 시간 시각화 가독성</th>
-            <td data-label="지금 값"><span class="pending">아직</span></td>
-            <td data-label="목표 값"><span class="pending">아직</span></td>
-            <td data-label="재는 방법">사용자가 매매 시간을 한눈에 확인할 수 있는지 평가</td>
-            <td data-label="점수"><span class="pending">아직</span></td>
-          </tr>
+
           <tr>
             <th scope="row" data-label="지표">사용자 설정 변경 편의성</th>
             <td data-label="지금 값"><span class="pending">아직</span></td>
@@ -289,25 +283,25 @@
           <tr>
             <th scope="row" data-label="Day">Day 2</th>
             <td data-label="목표">주제와 에이전트 팀 정하기</td>
-            <td data-label="확인할 것">agents-plan.md의 팀(계획·개발·리뷰·평가·문서 담당)과 주제('주가 상황에 따른 기분상태 맞추기')가 맞는지</td>
+            <td data-label="확인할 것">agents-plan.md의 팀(계획·개발·리뷰·평가·문서 담당)과 주제('웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화')가 맞는지</td>
             <td data-label="상태"><span class="badge done">완료</span></td>
           </tr>
           <tr>
             <th scope="row" data-label="Day">Day 3</th>
             <td data-label="목표">검수 단위로 나눠 맡기기</td>
-            <td data-label="확인할 것">각 담당의 맡은 일과 규칙 한 줄이 주제 범위와 맞는지</td>
+            <td data-label="확인할 것">각 담당의 맡은 일과 규칙 한 줄이 새 주제(웹 거래소 접속 시간 기반 팝업·접속 시간 시각화) 범위와 맞는지</td>
             <td data-label="상태"><span class="badge done">완료</span></td>
           </tr>
           <tr>
             <th scope="row" data-label="Day">Day 4</th>
             <td data-label="목표">채점하고 고치기</td>
-            <td data-label="확인할 것">평가 담당이 건마다 맞음·불일치를 표로 내고 고치지 않는지</td>
+            <td data-label="확인할 것">평가 담당이 건마다 맞음·불일치를 표로 내고 고치지 않는지 — 접속 시간 추적·팝업 표시·하루 기준 누적 기준으로 평가</td>
             <td data-label="상태"><span class="badge done">완료</span></td>
           </tr>
           <tr>
             <th scope="row" data-label="Day">Day 5</th>
             <td data-label="목표">GitHub에 올리고 발표 준비</td>
-            <td data-label="확인할 것">새 목적(웹 거래소 접속 시간 기반 팝업·매매 시간 시각화)에 맞춘 결과물 링크. 발표 일정은 미정.</td>
+            <td data-label="확인할 것">새 목적(웹 거래소 접속 시간 기반 팝업·접속 시간 시각화)에 맞춘 결과물 링크. 발표 일정은 미정.</td>
             <td data-label="상태"><span class="badge todo">미정</span></td>
           </tr>
           <tr>
@@ -328,7 +322,10 @@
     <p>지금은 막힌 것이 없어요.</p>
     <h3>도움이 필요한 것</h3>
     <ul>
-      <li>2주 기준선 동안 수기 표(확인 시간·기분 점수·제안 행동 사용 여부)를 실제로 기록할 수 있는 형태.</li>
+      <li>크롬 확장 프로그램 개발 환경 구축(manifest.json, 백그라운드 스크립트, 팝업 페이지, chrome.storage.local 연동).</li>
+      <li>바이비트 사이트 탭 감시·접속 시간 초단위 측정 로직 구현.</li>
+      <li>계단식 임계값(60분·120분·180분) 기반 팝업 안내·경고 표시 및 하루 기준 누적 로직 구현.</li>
+      <li>접속 시간 초단위 시각화를 시안성 좋게 팝업 페이지에 표시 (큰 폰트, 강조색 등).</li>
     </ul>
   </section>
 
