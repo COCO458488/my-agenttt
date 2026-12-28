@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과제 소개 — 웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</title>
+<style>
+  :root {
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --faint: #64748b;
+    --line: #1e293b;
+    --paper: #0f172a;
+    --soft: #0b1220;
+    --accent: #22c55e;
+    --accent-glow: rgba(34, 197, 94, 0.18);
+    --warn: #f87171;
+    --warn-glow: rgba(248, 113, 113, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(34, 197, 94, 0.10), transparent 50%),
+      radial-gradient(circle at 90% 100%, rgba(34, 197, 94, 0.04), transparent 40%),
+      var(--soft);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 24px;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: clamp(14px, 2.5vw, 32px) clamp(12px, 2.5vw, 32px);
+  }
+
+  /* ===== 헤더 ===== */
+  header {
+    margin-bottom: 28px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(34, 197, 94, 0.07), transparent 60%);
+    border-radius: 18px;
+    padding: 28px 32px 24px;
+  }
+  .eyebrow {
+    margin: 0 0 10px;
+    color: var(--accent);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  h1 {
+    margin: 0 0 16px;
+    font-size: 44px;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    font-weight: 700;
+  }
+  .lead {
+    margin: 0;
+    padding: 16px 20px;
+    background: var(--paper);
+    border-left: 5px solid var(--accent);
+    border-radius: 10px;
+    font-size: 24px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+
+  /* ===== 3단 그리드 ===== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .panel {
+    padding: 30px 28px 28px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .panel:hover {
+    border-color: rgba(34, 197, 94, 0.4);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(34, 197, 94, 0.15);
+  }
+  .panel:first-child { margin-top: 0; }
+
+  /* 가로 2분할 */
+  .h-split {
+    display: flex;
+    gap: 20px;
+    margin-top: 6px;
+  }
+  .h-col {
+    flex: 1;
+    min-width: 0;
+  }
+  .panel-title {
+    margin: 0 0 20px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--accent);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .panel-title .num {
+    display: inline-block;
+    color: var(--accent);
+    margin-right: 10px;
+    font-size: 30px;
+  }
+
+  /* ===== 사용자 박스 ===== */
+  .who-box {
+    margin: 0 0 0;
+    padding: 20px 22px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 24px;
+    line-height: 1.55;
+  }
+  .who-box .who-name {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 28px;
+  }
+  .who-box .who-role {
+    color: var(--muted);
+    margin-left: 10px;
+    font-size: 24px;
+  }
+  .who-box .who-desc {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 24px;
+    line-height: 1.5;
+  }
+
+  /* ===== 불편한 점 ===== */
+  .pain-head {
+    margin: 0 0 14px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 24px;
+    color: var(--muted);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .pain-head strong { color: var(--ink); }
+  .pain-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pain-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 24px;
+    line-height: 1.5;
+  }
+  .pain-list li:last-child { margin-bottom: 0; }
+  .pain-badge {
+    flex: 0 0 auto;
+    width: 2.2em;
+    height: 2.2em;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-glow);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    border-radius: 50%;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 24px;
+  }
+  .pain-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .pain-text .pain-label {
+    color: var(--muted);
+    font-size: 24px;
+  }
+  .pain-text .pain-body {
+    color: var(--ink);
+  }
+
+  /* ===== 바뀌는 숫자 표 ===== */
+  .table-note {
+    margin: 0 0 14px;
+    font-size: 24px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .table-note strong { color: var(--ink); }
+  .table-wrap {
+    overflow-x: auto;
+    margin: 0;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--paper);
+    font-size: 24px;
+    min-width: 0;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 14px 14px;
+    text-align: left;
+    vertical-align: top;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    font-size: 24px;
+    line-height: 1.45;
+  }
+  thead th {
+    background: #14532d;
+    color: #f0fdf4;
+    font-weight: 700;
+    font-size: 24px;
+    text-align: center;
+    padding: 14px 14px;
+  }
+  thead th:first-child { text-align: left; }
+  tbody tr:nth-child(even) { background: #111c2e; }
+  tbody td {
+    text-align: center;
+  }
+  tbody td:first-child, tbody td:last-child { text-align: left; }
+  td.muted { color: var(--muted); }
+  td .metric-name {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 24px;
+  }
+  td .metric-sub {
+    display: block;
+    color: var(--faint);
+    font-size: 24px;
+    margin-top: 2px;
+  }
+
+  /* ===== 임계값 카드 ===== */
+  .threshold-intro {
+    margin: 0 0 16px;
+    font-size: 24px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .threshold-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0 0 18px;
+  }
+  .threshold-card {
+    padding: 22px 18px;
+    border-radius: 14px;
+    text-align: center;
+    font-size: 24px;
+    line-height: 1.45;
+    border: 1px solid var(--line);
+    position: relative;
+    overflow: hidden;
+  }
+  .threshold-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+  }
+  .threshold-card .mins {
+    display: block;
+    font-weight: 700;
+    font-size: 40px;
+    margin-bottom: 6px;
+    letter-spacing: -0.02em;
+  }
+  .threshold-card .label-top {
+    display: block;
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+  .threshold-card .label-bottom {
+    display: block;
+    font-size: 24px;
+  }
+  .threshold-card .icon {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    font-size: 28px;
+    line-height: 1;
+  }
+  .threshold-card.info {
+    background: var(--accent-glow);
+    border-color: rgba(34, 197, 94, 0.4);
+  }
+  .threshold-card.info::before { background: var(--accent); }
+  .threshold-card.info .mins { color: var(--accent); }
+  .threshold-card.info .label-top { color: var(--ink); }
+  .threshold-card.info .label-bottom { color: var(--muted); }
+  .threshold-card.info .icon { color: var(--accent); }
+  .threshold-card.warn {
+    background: var(--warn-glow);
+    border-color: rgba(248, 113, 113, 0.4);
+  }
+  .threshold-card.warn::before { background: var(--warn); }
+  .threshold-card.warn .mins { color: var(--warn); }
+  .threshold-card.warn .label-top { color: var(--ink); }
+  .threshold-card.warn .label-bottom { color: var(--warn); }
+  .threshold-card.warn .icon { color: var(--warn); }
+
+  .threshold-note {
+    margin: 0 0 0;
+    font-size: 24px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* ===== 하루 누적 규칙 ===== */
+  .rule-title {
+    margin: 0 0 14px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 24px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .rule-text {
+    margin: 0;
+    padding: 20px 22px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 10px;
+    font-size: 24px;
+    line-height: 1.6;
+  }
+  .rule-text strong { color: var(--accent); font-weight: 700; }
+  .rule-text .rule-row {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .rule-text .rule-row:last-child { margin-bottom: 0; }
+  .rule-text code {
+    color: var(--accent);
+    font-weight: 700;
+    padding: 2px 6px;
+    background: var(--accent-glow);
+    border-radius: 4px;
+  }
+
+  footer {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 24px;
+    color: var(--faint);
+    text-align: center;
+  }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+    .threshold-grid { grid-template-columns: repeat(3, 1fr); }
+    .h-split { flex-direction: column; }
+    header { padding: 20px 18px 18px; }
+    h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">발표 · 과제 소개</p>
+    <h1>웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</h1>
+    <p class="lead">바이비트에 접속해 있는 시간을 초단위까지 추적하고, 일정 시간이 지나면 확장 프로그램 팝업으로 안내·경고 메시지를 보여주면서 접속 시간을 한눈에 볼 수 있게 하는 과제예요.</p>
+  </header>
+
+  <div class="grid">
+    <!-- 좌측: 누가 쓰는지 + 불편한 점 -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">1.</span>누가 쓰는지</h2>
+      <div class="h-split">
+        <div class="h-col">
+          <div class="who-box">
+            <span class="who-name">James Kim</span>
+            <span class="who-role">Bitcoin 트레이더</span>
+            <p class="who-desc">하루 여러 번 웹 거래소(바이비트) 사이트에 접속해요.</p>
+          </div>
+        </div>
+        <div class="h-col">
+          <p class="pain-head"><strong>지금 불편한 점</strong> — 지금 국내에 이런 도구가 없어서 생기는 문제예요.</p>
+          <ol class="pain-list">
+            <li>
+              <span class="pain-badge">①</span>
+              <span class="pain-text">
+                <span class="pain-label">접속 시간을 확인할 수 없음</span>
+                <span class="pain-body"> — 얼마나 오래 접속했는지 알 방법이 없어요.</span>
+              </span>
+            </li>
+            <li>
+              <span class="pain-badge">②</span>
+              <span class="pain-text">
+                <span class="pain-label">오래 접속해도 안내·경고 없음</span>
+                <span class="pain-body"> — 무심코 긴 시간을 보내기 쉬워요.</span>
+              </span>
+            </li>
+            <li>
+              <span class="pain-badge">③</span>
+              <span class="pain-text">
+                <span class="pain-label">보기 좋은 접속 시간 표시 없음</span>
+                <span class="pain-body"> — 접속 습관을 점검하기 어려워요.</span>
+              </span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- 중앙: 바뀌는 숫자 -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">2.</span>바뀌는 숫자</h2>
+      <p class="table-note">성공 기준 <strong>지표 3개</strong>예요. 지금 값은 모두 <strong>아직</strong>이고, 기준선을 잰 뒤 목표 값을 정해요.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">지표</th>
+              <th scope="col">지금</th>
+              <th scope="col">목표</th>
+              <th scope="col">재는 방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="metric-name">접속 시간 초단위 추적 정확도</span>
+                <span class="metric-sub">추적 오차 비교</span>
+              </td>
+              <td class="muted">아직</td>
+              <td class="muted">아직</td>
+              <td style="text-align:left; color:var(--muted); font-size:24px;">실제 접속 시간과 초단위 추적 시간의 오차 비교</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="metric-name">팝업 표시 시점 적절성</span>
+                <span class="metric-sub">임계값 대비 시점</span>
+              </td>
+              <td class="muted">아직</td>
+              <td class="muted">아직</td>
+              <td style="text-align:left; color:var(--muted); font-size:24px;">설정된 임계값 대비 실제 팝업 표시 시점 확인</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="metric-name">사용자 설정 변경 편의성</span>
+                <span class="metric-sub">옵션 조작 용이성</span>
+              </td>
+              <td class="muted">아직</td>
+              <td class="muted">아직</td>
+              <td style="text-align:left; color:var(--muted); font-size:24px;">임계값·팝업 유형 변경을 사용자가 쉽게 할 수 있는지 확인</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="threshold-note" style="margin-top:14px;">기준선 2주 → 비교 4주 일정이에요.</p>
+    </div>
+
+    <!-- 우측: 계단식 임계값 + 하루 누적 -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">3.</span>계단식 임계값</h2>
+      <p class="threshold-intro">접속 시간이 아래 기준에 도달하면 확장 프로그램 팝업이 표시돼요.</p>
+      <div class="threshold-grid">
+        <div class="threshold-card info">
+          <span class="icon">✓</span>
+          <span class="mins">60분</span>
+          <span class="label-top">도달</span>
+          <span class="label-bottom">→ 안내 팝업</span>
+        </div>
+        <div class="threshold-card info">
+          <span class="icon">✓</span>
+          <span class="mins">120분</span>
+          <span class="label-top">도달</span>
+          <span class="label-bottom">→ 안내 팝업</span>
+        </div>
+        <div class="threshold-card warn">
+          <span class="icon">!</span>
+          <span class="mins">180분</span>
+          <span class="label-top">초과</span>
+          <span class="label-bottom">→ 경고 팝업</span>
+        </div>
+      </div>
+      <p class="threshold-note">각 임계값은 옵션 페이지에서 바꿀 수 있어요. 이미 표시한 단계는 다시 표시하지 않아요.</p>
+
+      <p class="rule-title">하루 기준 누적</p>
+      <div class="rule-text">
+        <span class="rule-row"><strong>하루 기준</strong>으로 누적해요 — 날짜가 바뀌면 초기화돼요.</span>
+        <span class="rule-row">같은 날이면 브라우저를 닫았다 열어도 <strong>이어서 누적</strong>돼요.</span>
+        <span class="rule-row">접속 시간·팝업 표시 이력·설정값은 <code>chrome.storage.local</code>에 저장해요.</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    지표별 목표 값은 기준선 측정 후 정해요 · 출처: topic.html
+  </footer>
+</main>
+</body>
+</html>

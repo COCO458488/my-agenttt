@@ -34,6 +34,20 @@ let today = null;
 let tickTimerId = null;
 let sessionCountToday = 0;
 let notificationPermission = "default";
+const now = Date.now;
+
+// ---------- 포트 연결 처리 ----------
+chrome.runtime.onConnect.addListener((port) => {
+  port.onMessage.addListener((msg) => {
+    // 포트에서 오는 메시지 처리 (필요한 경우)
+    if (msg && msg.type) {
+      // 기존 메시지 처리 로직과 연동 가능
+    }
+  });
+  port.onDisconnect.addListener(() => {
+    // 연결 종료 시 정리
+  });
+});
 
 // ---------- 저장/복원 ----------
 function storageKey(k) { return "extsession_" + k; }
@@ -83,7 +97,7 @@ async function getToday() {
 }
 
 async function restoreSession() {
-  const [s, t] = await chrome.storage.local.get({ session: null, today: null });
+  const { s, t } = await chrome.storage.local.get({ session: null, today: null });
   if (s && s.tabId) {
     try {
       const tab = await chrome.tabs.get(s.tabId);
@@ -166,7 +180,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
 });
 
 // ---------- 세션 ----------
-function startSession(tabId, domain, incrementSessions = true) {
+async function startSession(tabId, domain, incrementSessions = true) {
   if (session) return;
   const m = matchDomain(domain);
   if (!m) return;
@@ -239,13 +253,23 @@ function stopSession() {
 // ---------- 알림 ----------
 async function requestNotificationPermission() {
   if (notificationPermission !== "default") return notificationPermission;
-  const perm = await chrome.notifications.requestPermission();
-  notificationPermission = perm;
-  return perm;
+  if (!chrome.notifications || !chrome.notifications.requestPermission) {
+    notificationPermission = "denied";
+    return notificationPermission;
+  }
+  try {
+    const perm = await chrome.notifications.requestPermission();
+    notificationPermission = perm;
+    return perm;
+  } catch (e) {
+    notificationPermission = "denied";
+    return notificationPermission;
+  }
 }
 
 function showNotification(title, message, icon) {
   if (notificationPermission !== "granted") return;
+  if (!chrome.notifications || !chrome.notifications.create) return;
   chrome.notifications.create({
     type: "basic",
     iconUrl: icon || chrome.runtime.getURL("icon.png") || "",
@@ -298,7 +322,7 @@ async function exportToday() {
 async function exportAndDownload(data) {
   if (!data) return;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
+  const url = self.URL.createObjectURL(blob);
   const filename = `거래소_시간기록_${data.date}.json`;
   try {
     await chrome.downloads.download({
@@ -387,7 +411,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 chrome.tabs.onActivated.addListener(async (act) => {
   if (session) {
     const win = await chrome.windows.getCurrent();
-    session.winFocused = win && win.focused && win.tabs.some(t => t.id === session.tabId);
+    session.winFocused = !!(win && win.tabs && win.tabs.some(t => t.id === session.tabId) && win.focused);
     return;
   }
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -403,7 +427,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
   }
   if (session) {
     const w = await chrome.windows.get(windowId, { populate: true });
-    session.winFocused = w && w.tabs.some(t => t.id === session.tabId) && w.focused;
+    session.winFocused = !!(w && w.tabs && w.tabs.some(t => t.id === session.tabId) && w.focused);
   }
 });
 

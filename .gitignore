@@ -1,1 +1,5 @@
 github-publish/
+.env
+*.mp4
+*.mov
+.DS_Store

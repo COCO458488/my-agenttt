@@ -1,5 +1,7 @@
 // 팝업 스크립트
 document.addEventListener("DOMContentLoaded", () => {
+  let settings;
+  let notificationPermission = "default";
   const app = document.getElementById("app");
   const idleTimeoutEl = document.getElementById("idleTimeout");
   const activeModeEl = document.getElementById("activeMode");

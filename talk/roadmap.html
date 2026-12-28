@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로드맵 — 웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</title>
+<style>
+  :root {
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --faint: #64748b;
+    --line: #1e293b;
+    --paper: #0f172a;
+    --soft: #0b1220;
+    --accent: #22c55e;
+    --accent-glow: rgba(34, 197, 94, 0.18);
+    --warn: #f87171;
+    --warn-glow: rgba(248, 113, 113, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(34, 197, 94, 0.10), transparent 50%),
+      radial-gradient(circle at 90% 100%, rgba(34, 197, 94, 0.04), transparent 40%),
+      var(--soft);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 24px;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: clamp(14px, 2.5vw, 32px) clamp(12px, 2.5vw, 32px);
+  }
+
+  /* ===== 헤더 ===== */
+  header {
+    margin-bottom: 28px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(34, 197, 94, 0.07), transparent 60%);
+    border-radius: 18px;
+    padding: 28px 32px 24px;
+  }
+  .eyebrow {
+    margin: 0 0 10px;
+    color: var(--accent);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  h1 {
+    margin: 0 0 16px;
+    font-size: 44px;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    font-weight: 700;
+  }
+  .lead {
+    margin: 0;
+    padding: 16px 20px;
+    background: var(--paper);
+    border-left: 5px solid var(--accent);
+    border-radius: 10px;
+    font-size: 24px;
+    line-height: 1.55;
+  }
+
+  /* ===== 타임라인 선 (헤더 아래) ===== */
+  .timeline-track {
+    position: relative;
+    height: 4px;
+    margin: 0 0 28px;
+    background: var(--line);
+    border-radius: 4px;
+  }
+  .timeline-track::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background:
+      linear-gradient(90deg, var(--accent) 0%, var(--accent) calc(1 / 3 * 100%), transparent calc(1 / 3 * 100% + 1px)),
+      linear-gradient(90deg, transparent calc(1 / 3 * 100% + 1px), transparent calc(2 / 3 * 100% - 1px), var(--accent) calc(2 / 3 * 100% - 1px), var(--accent) calc(2 / 3 * 100%)),
+      linear-gradient(90deg, transparent calc(2 / 3 * 100%), transparent 100%);
+    opacity: 0.55;
+  }
+  .timeline-dot {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 18px;
+    height: 18px;
+    background: var(--accent);
+    border: 3px solid var(--paper);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    z-index: 2;
+  }
+  .timeline-dot.w1 { left: calc(1 / 3 * 100%); }
+  .timeline-dot.w2 { left: calc(2 / 3 * 100%); }
+  .timeline-dot.w3 { left: calc(3 / 3 * 100%); }
+
+  /* ===== 3단 카드 그리드 ===== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .card {
+    padding: 30px 28px 28px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .card:hover {
+    border-color: rgba(34, 197, 94, 0.4);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(34, 197, 94, 0.15);
+  }
+  .card:first-child { margin-top: 0; }
+
+  /* 시점 뱃지 */
+  .when-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 8px 14px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .when-badge .when-label {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .when-badge .when-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .when-badge.now .when-dot { background: var(--accent); }
+  .when-badge.now .when-label { color: var(--accent); }
+  .when-badge.later .when-dot { background: var(--muted); }
+  .when-badge.later .when-label { color: var(--muted); }
+
+  .card-title {
+    margin: 0 0 18px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--accent);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .card-sub {
+    margin: 0 0 20px;
+    font-size: 24px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* 할 일 블록 */
+  .do-block {
+    margin: 0 0 18px;
+    padding: 16px 18px;
+    background: var(--accent-glow);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    border-radius: 12px;
+  }
+  .do-label {
+    margin: 0 0 8px;
+    font-size: 24px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .do-text {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+
+  /* 달라지는 점 블록 */
+  .change-block {
+    margin: 0;
+    padding: 16px 18px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .change-label {
+    margin: 0 0 8px;
+    font-size: 24px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .change-text {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .change-text .still {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* 점수 · 숫자 배드 */
+  .score-strip {
+    margin-top: 18px;
+    padding: 14px 18px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 24px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .score-strip strong { color: var(--ink); }
+  .score-strip .still { color: var(--faint); }
+
+  footer {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 24px;
+    color: var(--faint);
+    text-align: center;
+  }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+    .timeline-track { display: none; }
+    .timeline-dot { display: none; }
+    header { padding: 20px 18px 18px; }
+    h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">발표 · 로드맵</p>
+    <h1>앞으로 남은 일정</h1>
+    <p class="lead">eval/score.html 채점과 topic.html 기준선 측정을 거쳐, 틀린 이유를 고치고 목표 값을 확정한 뒤 발표까지 가는 로드맵이에요.</p>
+  </header>
+
+  <div class="timeline-track" aria-hidden="true">
+    <span class="timeline-dot w1" aria-label="1주일 뒤"></span>
+    <span class="timeline-dot w2" aria-label="1개월 뒤"></span>
+    <span class="timeline-dot w3" aria-label="3개월 뒤"></span>
+  </div>
+
+  <div class="grid">
+    <!-- 1주일 뒤 -->
+    <div class="card">
+      <div class="when-badge now">
+        <span class="when-dot"></span>
+        <span class="when-label">1주일 뒤</span>
+      </div>
+      <h2 class="card-title">틀린 이유 1가지 고치기</h2>
+      <p class="card-sub">eval/score.html 1차 채점 결과를 보고 정해요.</p>
+
+      <div class="do-block">
+        <p class="do-label">할 일</p>
+        <p class="do-text">1차 채점 결과에서 <strong>틀린 이유 중 가장 많았던 것 1가지</strong>를 골라, 그 이유가 다시 나오지 않게 로직 또는 검수 기준을 고쳐요.</p>
+      </div>
+
+      <div class="change-block">
+        <p class="change-label">그때 달라지는 점</p>
+        <p class="change-text">틀린 이유 <span class="still">1순위</span>가 반영된 수정으로, 같은 이유로 다시 틀리는 건이 줄어요.</p>
+      </div>
+
+      <div class="score-strip">
+        <strong>1차 점수</strong>: <span class="still">아직</span> (채점 전, 10건 미판정) · <strong>2차 점수</strong>: <span class="still">아직</span>
+      </div>
+    </div>
+
+    <!-- 1개월 뒤 -->
+    <div class="card">
+      <div class="when-badge later">
+        <span class="when-dot"></span>
+        <span class="when-label">1개월 뒤</span>
+      </div>
+      <h2 class="card-title">목표 값 확정하기</h2>
+      <p class="card-sub">topic.html 기준선 2주 측정 결과를 보고 정해요.</p>
+
+      <div class="do-block">
+        <p class="do-label">할 일</p>
+        <p class="do-text">성공 기준 지표 <strong>3개</strong>의 목표 값을 기준선 측정 결과로 확정해요. — 접속 시간 추적 정확도 · 팝업 표시 시점 적절성 · 사용자 설정 변경 편의성</p>
+      </div>
+
+      <div class="change-block">
+        <p class="change-label">그때 달라지는 점</p>
+        <p class="change-text">지표별 목표 값이 <span class="still">아직</span>에서 <strong>실제 숫자</strong>로 바뀌어요. 이제 기준선과 비교할 수 있어요.</p>
+      </div>
+
+      <div class="score-strip">
+        <strong>접속 시간 추적 정확도</strong> 목표: <span class="still">아직</span> · <strong>팝업 표시 시점 적절성</strong> 목표: <span class="still">아직</span> · <strong>설정 변경 편의성</strong> 목표: <span class="still">아직</span>
+      </div>
+    </div>
+
+    <!-- 3개월 뒤 -->
+    <div class="card">
+      <div class="when-badge later">
+        <span class="when-dot"></span>
+        <span class="when-label">3개월 뒤</span>
+      </div>
+      <h2 class="card-title">발표 준비</h2>
+      <p class="card-sub">index.html Day 5 ~ Day 6 일정에 맞춰 진행해요.</p>
+
+      <div class="do-block">
+        <p class="do-label">할 일</p>
+        <p class="do-text">GitHub에 결과물을 올리고, 발표 슬라이드·현황판·주제 문서를 한 묶음으로 정리해서 <strong>발표 준비</strong>를 해요.</p>
+      </div>
+
+      <div class="change-block">
+        <p class="change-label">그때 달라지는 점</p>
+        <p class="change-text">주제 문서·현황판·발표 자료가 정리되어 <strong>발표 가능한 상태</strong>가 돼요. <span class="still">발표 일정은 아직</span>이에요.</p>
+      </div>
+
+      <div class="score-strip">
+        <strong>결과물</strong>: GitHub 링크 · 발표 슬라이드 · 현황판 · 주제 문서 <span class="still">(발표 일정: 아직)</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    점수·지표별 목표 값은 채점·기준선 측정 후 확정돼요. · 출처: topic.html · index.html · eval/score.html
+  </footer>
+</main>
+</body>
+</html>
