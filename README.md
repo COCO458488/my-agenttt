@@ -9,7 +9,7 @@
 ## 누가 쓰는지
 
 - **과제 담당**: 문서 담당 (index.html 과제 한 줄 기준)
-- **사용자**: James Kim — 비트코인 트레이더 (topic.html 원문에는 '김진민'으로 되어 있었으나 agents-memo.txt와 draft.md에서 '제임스킴'으로 수정함)
+- **사용자**: James Kim — 비트코인 트레이더
 - **현재까지 진행**: Day 2·Day 3·Day 4 완료, Day 5(GitHub에 올리고 발표 준비)·Day 6(발표) 예정 (index.html 로드맵 기준)
 
 ## 폴더 구성
