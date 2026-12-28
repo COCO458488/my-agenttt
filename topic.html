@@ -268,15 +268,15 @@
 </head>
 <body>
 <main>
-  <p class="lead">비트코인 시세 한 줄과 하루 두 번의 기분 점수를 넣으면 시장 요약·기분 점검·행동 제안이 한 화면에 나오는 결과 화면이에요.</p>
+  <p class="lead">웹 거래소 사이트에 접속해 있는 시간에 따라 안내 또는 경고 메시지를 팝업으로 보여주고, 매매한 시간을 시각적으로 확인할 수 있는 결과 화면이에요.</p>
 
   <ol class="key-numbers">
-    <li><strong>주 35시간</strong><br>주간 차트 확인 시간의 현재 기준</li>
-    <li><strong>하루 2회</strong><br>기분 기록 횟수</li>
-    <li><strong>2주 기준선·4주 비교</strong><br>성공 측정 기간</li>
+    <li><strong>접속 시간 추적</strong><br>웹 거래소 사이트 체류 시간 기록</li>
+    <li><strong>팝업 안내·경고</strong><br>접속 시간 기반 메시지</li>
+    <li><strong>매매 시간 시각화</strong><br>매매 시점 시각적 확인</li>
   </ol>
 
-  <h1>주가 상황에 따른 기분상태 맞추기</h1>
+  <h1>웹 거래소 접속 시간 기반 안내·경고 팝업 및 매매 시간 시각화</h1>
 
   <svg class="chart-motif" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <defs>
@@ -321,7 +321,7 @@
 
   <section>
     <h2><span>2.</span>목적</h2>
-    <p>단기 등락에 기분이 과도하게 흔들리지 않도록 기록·점검·행동 제안을 돕는 루틴이에요. 주 35시간 차트 확인을 줄이는 것이 우선이고, 목표 시간은 기준선 후에 정해요. AI가 기분을 바꾸는 게 아니라 스스로 조절하도록 돕습니다.</p>
+    <p>웹 거래소 사이트에 접속해 있는 시간을 추적해서, 일정 시간 이상 접속 시 안내 또는 경고 메시지를 팝업으로 보여줘요. 매매한 시간을 시각적으로 확인할 수 있게 해서, 접속 시간과 매매 시점을 한눈에 파악하도록 돕는 루틴이에요. 과도한 접속 시간을 줄이고 매매 습관을 점검하는 데 도움을 줘요.</p>
   </section>
 
   <section>
@@ -333,17 +333,17 @@
           <tr><th scope="col">항목</th><th scope="col">내용</th></tr>
         </thead>
         <tbody>
-          <tr><td data-label="항목">시세 데이터:</td><td data-label="내용">어제 대비 비트코인 시세 한 줄(일봉). 현재가·종가·일/주 흐름·변동률 참고. 바이비트 우선, 안 되면 OXK, 그다음 거래량 많은 곳. 일봉 갱신 시 기본, 15분봉 갱신 시마다.</td></tr>
-          <tr><td data-label="항목">자가 기분 기록:</td><td data-label="내용">1~10점, 하루 2회(오전 갱신 후, 23시 이후 취침 전). 점수와 구간 상태 기록.</td></tr>
-          <tr><td data-label="항목">차트 확인 기록:</td><td data-label="내용">앱 열림 시 자동 집계. 시각·횟수로 효과 측정.</td></tr>
-          <tr><td data-label="항목">사용자 설정:</td><td data-label="내용">알림 시간, 가격 변동 기준, 반응 규칙을 직접 변경.</td></tr>
-          <tr><td data-label="항목">'주가 상황':</td><td data-label="내용">비트코인 단기 방향(상승/하락)과 변동성(급등락).</td></tr>
+          <tr><td data-label="항목">웹 거래소 접속 시간:</td><td data-label="내용">웹 거래소 사이트에 접속해 있는 시간. 브라우저 탭 활성화 상태 기준으로 측정. 접속 시작·종료 시각 기록.</td></tr>
+          <tr><td data-label="항목">매매 시간 기록:</td><td data-label="내용">매매(매수·매도)를 실행한 시각. 수동으로 기록하거나 거래소 API로 연동.</td></tr>
+          <tr><td data-label="항목">접속 시간 임계값 설정:</td><td data-label="내용">팝업이 뜨는 기준 시간. 사용자가 직접 설정(예: 1시간, 2시간 등).</td></tr>
+          <tr><td data-label="항목">팝업 유형 설정:</td><td data-label="내용">안내 메시지 또는 경고 메시지 중 선택. 시간 구간별로 다른 메시지 설정 가능.</td></tr>
+          <tr><td data-label="항목">'접속 상황':</td><td data-label="내용">웹 거래소 사이트 접속 여부와 접속 경과 시간.</td></tr>
         </tbody>
       </table>
     </div>
     <div class="scope" aria-label="수집 범위">
-      <div><span class="tag">수집</span><span class="value">일봉 1회 · 거래소 1곳</span></div>
-      <div><span class="tag">제외</span><span class="value">15분봉 · 다거래소 자동 폴백</span></div>
+      <div><span class="tag">수집</span><span class="value">접속 시간 · 매매 시각</span></div>
+      <div><span class="tag">제외</span><span class="value">시세 데이터 · 가격 변동 분석</span></div>
     </div>
   </section>
 
@@ -356,19 +356,18 @@
           <tr><th scope="col">항목</th><th scope="col">내용</th></tr>
         </thead>
         <tbody>
-          <tr><td data-label="항목">하루 1회 시장 요약:</td><td data-label="내용">일봉 기준 하루 한 번, 방향·폭·변동성.</td></tr>
-          <tr><td data-label="항목">기분 점검:</td><td data-label="내용">점수와 시장 상황을 나란히, 짧은 안내. 길이·톤은 기분 수준에 맞춤.</td></tr>
-          <tr><td data-label="항목">어긋나는 지점 표시:</td><td data-label="내용">하락인데 기분 좋은 경우 등 어긋난 지점 표시.</td></tr>
-          <tr><td data-label="항목">행동 제안:</td><td data-label="내용">하락은 5분 단위 확인, 상승은 1시간 단위로 빈도 낮추기.</td></tr>
-          <tr><td data-label="항목">알림:</td><td data-label="내용">정한 시간 하루 1회. 큰 변동 알림 없음. 하루 1회 제한.</td></tr>
-          <tr><td data-label="항목">기록 저장:</td><td data-label="내용">자동 주간 추세 대신 수기 일일 표. 주간 흐름을 눈으로.</td></tr>
-          <tr><td data-label="항목">채널:</td><td data-label="내용">휴대폰 단일 앱(또는 모바일 웹), 한 기기 저장, 동기화 없음.</td></tr>
+          <tr><td data-label="항목">팝업 안내 메시지:</td><td data-label="내용">설정된 접속 시간 임계값에 도달하기 전에 안내 팝업 표시. "곧 임계값에 도달합니다" 같은 사전 안내.</td></tr>
+          <tr><td data-label="항목">팝업 경고 메시지:</td><td data-label="내용">접속 시간 임계값 초과 시 경고 팝업 표시. "설정된 시간을 초과했습니다" 같은 경고.</td></tr>
+          <tr><td data-label="항목">매매 시간 시각화:</td><td data-label="내용">매매(매수·매도)한 시간을 시각적 타임라인이나 차트로 표시. 접속 시간과 매매 시점을 함께 확인 가능.</td></tr>
+          <tr><td data-label="항목">접속 시간 요약:</td><td data-label="내용">오늘·주간 접속 시간 합계, 구간별 접속 시간 분포.</td></tr>
+          <tr><td data-label="항목">기록 저장:</td><td data-label="내용">접속 시간, 매매 시각, 팝업 표시 이력을 저장. 나중에 확인·분석 가능.</td></tr>
+          <tr><td data-label="항목">채널:</td><td data-label="내용">웹 브라우저 기반(웹 거래소 사이트와 연동). 데스크톱 브라우저 중심.</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="split" aria-label="상황별 확인 제안">
-      <div class="split-card"><span class="tag">하락</span><span class="value">5분 단위</span><span>더 자주 확인</span></div>
-      <div class="split-card"><span class="tag">상승</span><span class="value">1시간 단위</span><span>확인 빈도 낮추기</span></div>
+    <div class="split" aria-label="시간 구간별 팝업 유형">
+      <div class="split-card"><span class="tag">안내</span><span class="value">임계값 도달 전</span><span>부드러운 안내 팝업</span></div>
+      <div class="split-card"><span class="tag">경고</span><span class="value">임계값 초과</span><span>경고 팝업·색상 강조</span></div>
     </div>
   </section>
 
@@ -381,13 +380,12 @@
           <tr><th scope="col">구분</th><th scope="col">내용</th></tr>
         </thead>
         <tbody>
-          <tr><td data-label="구분">투자 조언 아님</td><td data-label="내용">매수·매도·보유 판단이나 매매 신호를 내지 않아요.</td></tr>
-          <tr><td data-label="구분">의료·심리 치료 아님</td><td data-label="내용">진단·치료하지 않고, 심하면 전문가 상담을 권해요.</td></tr>
-          <tr><td data-label="구분">알림 제한</td><td data-label="내용">확인 행동을 늘리지 않게 횟수·빈도를 제한하고, 즉시 알림은 보내지 않아요.</td></tr>
-          <tr><td data-label="구분">데이터 오류</td><td data-label="내용">실시간 아닐 수 있고 오류·결측이 있을 수 있어요. 판단 보류·상태 표시.</td></tr>
-          <tr><td data-label="구분">민감 정보</td><td data-label="내용">최소 수집, 저장 동의·삭제 기능.</td></tr>
-          <tr><td data-label="구분">감정 조작 금지</td><td data-label="내용">인위적 변화·과장된 격려 없이 선택지를 제시.</td></tr>
-          <tr><td data-label="구분">자산 범위</td><td data-label="내용">지금은 비트코인만.</td></tr>
+          <tr><td data-label="구분">투자 조언 아님</td><td data-label="내용">매매 신호나 매수·매도 판단을 제공하지 않아요. 접속 시간과 매매 기록만 시각화해요.</td></tr>
+          <tr><td data-label="구분">매매 실행 아님</td><td data-label="내용">실제 거래소 주문을 실행하거나 자동화하지 않아요. 매매 시간 기록만 확인해요.</td></tr>
+          <tr><td data-label="구분">팝업 빈도 제한</td><td data-label="내용">팝업 메시지가 과도하게 뜨지 않도록 시간 간격·횟수를 제한해요.</td></tr>
+          <tr><td data-label="구분">브라우저 의존성</td><td data-label="내용">웹 브라우저 환경에서 동작해요. 브라우저별 탭 감시·백그라운드 동작 차이가 있을 수 있어요.</td></tr>
+          <tr><td data-label="구분">데이터 오류</td><td data-label="내용">접속 시간 측정에 오류가 있을 수 있어요. 판단 보류·상태 표시.</td></tr>
+          <tr><td data-label="구분">민감 정보</td><td data-label="내용">접속 시간·매매 기록 등 개인 사용 패턴 데이터는 최소 수집, 저장 동의·삭제 기능.</td></tr>
         </tbody>
       </table>
     </div>
@@ -395,8 +393,8 @@
 
   <section>
     <h2><span>6.</span>성공 기준</h2>
-    <p>2주 기준선 동안 수기 표(확인 횟수·기분 점수·제안 행동 사용 여부)를 남겨요. 지표는 주간 확인 시간, 하루 확인 횟수, 기분-시세 대조, 제안 행동 사용 여부예요. 자동 상관·사용률 계산은 하지 않고, 제안 행동은 사용자가 표시해요.</p>
-    <p>주 35시간 기준에서 확인 시간이 줄고, 등락이 기분을 과도하게 좌우하지 않으면 성공이에요. 목표 시간은 기준선 후에 정해요. 4주 뒤 수기 표 지표를 비교하되, 시간이 줄지 않거나 알림이 늘면 성공 아님. 하락 때 확인 증가 시간은 괜찮아요.</p>
+    <p>팝업 안내·경고 메시지가 의도한 시간에 잘 표시되는지, 매매 시간 시각화가 접속 시간과 함께 한눈에 확인되는지 기준으로 삼아요. 지표는 접속 시간 추적 정확도, 팝업 표시 시점 적절성, 매매 시간 시각화 가독성, 사용자 설정 변경 편의성예요.</p>
+    <p>웹 거래소 접속 시간을 정확히 추적하고, 설정한 임계값에 따라 팝업이 적절히 표시되며, 매매한 시간을 시각적으로 쉽게 확인할 수 있으면 성공이에요. 기준선 기간 후 지표 값을 비교해요.</p>
 
     <div class="table-wrap">
       <table>
@@ -405,18 +403,18 @@
           <tr><th scope="col">지표</th><th scope="col">지금 값</th><th scope="col">목표 값</th><th scope="col">재는 방법</th></tr>
         </thead>
         <tbody>
-          <tr><td data-label="지표">주간 차트 확인 시간</td><td data-label="지금 값">주 35시간</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표나 앱 로그의 확인 시간을 합산해 주간 합계.</td></tr>
-          <tr><td data-label="지표">하루 확인 횟수</td><td data-label="지금 값">하루 약 15회</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표나 앱 로그의 확인 건수를 세어 하루 횟수.</td></tr>
-          <tr><td data-label="지표">기분과 시세의 대조</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표의 기분 점수와 시세 기록을 대조.</td></tr>
-          <tr><td data-label="지표">제안 행동 사용 여부</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">사용자가 표시한 제안 행동 기록으로 사용 여부를 셈.</td></tr>
+          <tr><td data-label="지표">접속 시간 추적 정확도</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">실제 접속 시간과 추적 시간의 오차 비교.</td></tr>
+          <tr><td data-label="지표">팝업 표시 시점 적절성</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">설정된 임계값 대비 실제 팝업 표시 시점 확인.</td></tr>
+          <tr><td data-label="지표">매매 시간 시각화 가독성</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">사용자가 매매 시간을 한눈에 확인할 수 있는지 평가.</td></tr>
+          <tr><td data-label="지표">사용자 설정 변경 편의성</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">임계값·팝업 유형 변경을 사용자가 쉽게 할 수 있는지 확인.</td></tr>
         </tbody>
       </table>
     </div>
 
     <div class="timeline" aria-label="측정 일정">
-      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">2주 기준선</span><br>확인 시간·기분 기록</div>
+      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">2주 기준선</span><br>접속 시간·팝업 표시 확인</div>
       <div class="timeline-line" aria-hidden="true"></div>
-      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">4주 비교</span><br>수기 표 지표</div>
+      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">4주 비교</span><br>시각화·사용성 지표</div>
     </div>
     <p class="small">목표 값은 기준선을 잰 뒤 '아직'으로 정해요.</p>
   </section>
@@ -430,19 +428,18 @@
           <tr><th scope="col">구분</th><th scope="col">내용</th></tr>
         </thead>
         <tbody>
-          <tr><td data-label="구분">투자 판단·신호</td><td data-label="내용">매수·매도·보유 판단, 매매 신호, 수익 보장은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">투자 판단·신호</td><td data-label="내용">매수·매도·보유 판단, 매매 신호, 수익 보장은 하지 않아요. 접속 시간과 매매 기록만 확인해요.</td></tr>
           <tr><td data-label="구분">주문 실행·자동화</td><td data-label="내용">실제 거래소 주문 실행과 트레이딩 자동화는 하지 않아요.</td></tr>
-          <tr><td data-label="구분">초단위 실시간 신호</td><td data-label="내용">초단위 실시간 매매 신호는 하지 않아요.</td></tr>
-          <tr><td data-label="구분">15분봉·다거래소 폴백</td><td data-label="내용">15분봉 실시간 수집과 다거래소 자동 폴백은 하지 않아요. 일봉 하루 한 번, 거래소 한 곳만.</td></tr>
+          <tr><td data-label="구분">시세 분석·가격 예측</td><td data-label="내용">시세 데이터 분석, 가격 예측, 변동성 분석은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">자동 매매 연동</td><td data-label="내용">거래소 API 연동으로 자동 매매 신호를 보내는 것은 하지 않아요.</td></tr>
           <tr><td data-label="구분">의료·심리 치료</td><td data-label="내용">의료·심리 치료와 우울증 진단은 하지 않아요.</td></tr>
-          <tr><td data-label="구분">다른 자산·다중 사용자</td><td data-label="내용">다른 암호화폐·주식 전체, 여러 사용자나 팀 기능은 하지 않아요. 지금은 비트코인만.</td></tr>
-          <tr><td data-label="구분">데이터 공유·광고</td><td data-label="내용">기분 데이터의 외부 공유나 광고 활용은 하지 않아요.</td></tr>
-          <tr><td data-label="구분">웹·동기화</td><td data-label="내용">웹 지원과 두 채널 동기화는 하지 않아요. 휴대폰 한 기기, 한 기기 저장만.</td></tr>
-          <tr><td data-label="구분">큰 변동 알림·자동 분석</td><td data-label="내용">큰 변동 알림과 자동 상관·사용률 계산은 하지 않아요. 고정 알림 1회와 수기 표만.</td></tr>
+          <tr><td data-label="구분">다른 자산·다중 사용자</td><td data-label="내용">다른 암호화폐·주식 전체, 여러 사용자나 팀 기능은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">데이터 공유·광고</td><td data-label="내용">접속 시간·매매 기록 등 개인 사용 패턴 데이터의 외부 공유나 광고 활용은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">모바일 앱</td><td data-label="내용">모바일 앱 개발, 여러 채널 동기화는 하지 않아요. 웹 브라우저 기반만.</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="small">이더리움은 추후 확장 계획이지만 확장 시점은 아직이에요.</p>
+    <p class="small">다른 거래소 확장이나 모바일 앱화는 추후 계획이지만 시점은 아직이에요.</p>
   </section>
 
   <section>
