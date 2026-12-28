@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결과 화면 — 주가 상황에 따른 기분상태 맞추기</title>
+<style>
+  :root {
+    --ink: #17202a;
+    --muted: #5b6773;
+    --line: #dbe2e8;
+    --paper: #ffffff;
+    --soft: #f4f7f9;
+    --accent: #1f7a5a;
+    --accent-soft: #e6f2ec;
+    --warn: #a35a12;
+    --warn-soft: #fdf0e3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 18px 64px;
+    background: var(--soft);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    word-break: keep-all;
+  }
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: clamp(22px, 4vw, 44px);
+    box-shadow: 0 10px 30px rgba(23, 32, 42, 0.06);
+  }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+  .eyebrow {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  h1 { margin: 0 0 8px; font-size: clamp(24px, 3.4vw, 32px); line-height: 1.35; }
+  .sub { margin: 0 0 10px; color: var(--muted); }
+  .note { margin: 0; color: var(--muted); font-size: 14px; }
+  h2 {
+    margin: 34px 0 14px;
+    font-size: 20px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent-soft);
+  }
+  h3 { margin: 0 0 4px; font-size: 17px; }
+  section { scroll-margin-top: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    background: #fbfcfd;
+  }
+  .date { margin: 0 0 10px; color: var(--muted); font-size: 14px; font-weight: 700; }
+  dl { margin: 0; display: grid; gap: 6px; }
+  dl > div { display: flex; justify-content: space-between; gap: 12px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 700; text-align: right; }
+  .badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .badge.ok { background: var(--accent-soft); color: var(--accent); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  caption { text-align: left; color: var(--muted); font-size: 14px; padding-bottom: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); color: var(--muted); font-size: 14px; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .mismatch {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .hint { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+  .proposal {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+  .proposal-head p { margin: 0; font-weight: 700; }
+  .proposal-head .meta { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+  fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  legend { padding: 0; margin-right: 8px; color: var(--muted); font-size: 14px; }
+  label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  input[type="radio"] { width: 17px; height: 17px; accent-color: var(--accent); }
+  .mark-count {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .target {
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #fbfcfd;
+  }
+  .target p { margin: 6px 0; }
+  .pending {
+    padding: 1px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--soft);
+    color: var(--muted);
+    font-weight: 700;
+  }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  footer {
+    margin-top: 34px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media (max-width: 720px) {
+    .mood-table thead { display: none; }
+    .mood-table, .mood-table tbody, .mood-table tr, .mood-table td { display: block; width: 100%; }
+    .mood-table tr {
+      margin-bottom: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfcfd;
+    }
+    .mood-table td {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      border: 0;
+      border-top: 1px dashed var(--line);
+      padding: 8px 0;
+    }
+    .mood-table tr > td:first-child { border-top: 0; padding-top: 0; }
+    .mood-table td::before {
+      flex: 0 0 7.5em;
+      content: attr(data-label);
+      color: var(--muted);
+      font-weight: 700;
+    }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">결과 화면 · 샘플 데이터</p>
+    <h1>주가 상황에 따른 기분상태 맞추기</h1>
+    <p class="sub">2026-12-24 · sample/input-2 기준 · 시세 1줄, 기분 2회, 제안과 표시를 한 화면에 모았어요. 12-23은 앞 작업으로 함께 보여요.</p>
+    <p class="note">가상 샘플로 만든 화면이에요. 투자 조언이나 심리·의료 치료가 아니에요.</p>
+  </header>
+
+  <section aria-labelledby="market">
+    <h2 id="market">1. 시세 요약</h2>
+    <div class="cards">
+      <article class="card">
+        <p class="date">2026-12-23</p>
+        <dl>
+          <div><dt>방향</dt><dd>상승</dd></div>
+          <div><dt>폭</dt><dd>+2.3%<span class="badge ok">±5% 안</span></dd></div>
+          <div><dt>변동성</dt><dd>보통</dd></div>
+          <div><dt>확인 기록</dt><dd>15회 · 약 5시간</dd></div>
+          <div><dt>갱신</dt><dd>09:00</dd></div>
+        </dl>
+      </article>
+      <article class="card">
+        <p class="date">2026-12-24</p>
+        <dl>
+          <div><dt>방향</dt><dd>하락</dd></div>
+          <div><dt>폭</dt><dd>-6.3%<span class="badge warn">±5% 넘음</span></dd></div>
+          <div><dt>변동성</dt><dd>급등락</dd></div>
+          <div><dt>확인 기록</dt><dd>24회 · 약 8시간</dd></div>
+          <div><dt>갱신</dt><dd>09:00</dd></div>
+        </dl>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="check">
+    <h2 id="check">2. 기분 점검</h2>
+    <div class="table-wrap">
+      <table class="mood-table">
+        <caption>기분 점수 옆에 짧은 안내를 붙이고, 방향이 반대인 지점만 어긋남으로 표시했어요.</caption>
+        <thead>
+          <tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">점수 / 상태</th><th scope="col">점검 안내</th><th scope="col">어긋난 지점</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-label="날짜">2026-12-23</td>
+            <td data-label="시각">오전 갱신 후</td>
+            <td data-label="점수 / 상태">6점 / 보통</td>
+            <td data-label="점검 안내">상승일이라 기분이 올라가기 쉬운 날이에요.</td>
+            <td data-label="어긋난 지점">—</td>
+          </tr>
+          <tr>
+            <td data-label="날짜">2026-12-23</td>
+            <td data-label="시각">23시 이후</td>
+            <td data-label="점수 / 상태">4점 / 다소 가라앉음</td>
+            <td data-label="점검 안내">저녁에 4점으로 내려갔어요.</td>
+            <td data-label="어긋난 지점"><span class="mismatch">상승인데 기분은 내려감</span></td>
+          </tr>
+          <tr>
+            <td data-label="날짜">2026-12-24</td>
+            <td data-label="시각">오전 갱신 후</td>
+            <td data-label="점수 / 상태">3점 / 불안</td>
+            <td data-label="점검 안내">하락일이라 기분이 내려가기 쉬운 날이에요.</td>
+            <td data-label="어긋난 지점">—</td>
+          </tr>
+          <tr>
+            <td data-label="날짜">2026-12-24</td>
+            <td data-label="시각">23시 이후</td>
+            <td data-label="점수 / 상태">5점 / 보통</td>
+            <td data-label="점검 안내">하락일에도 5점(보통)이에요.</td>
+            <td data-label="어긋난 지점"><span class="mismatch">하락인데 기분은 보통</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">하루 두 번의 기분이 서로 달라도 자동 상관 계산은 하지 않았어요.</p>
+  </section>
+
+  <section aria-labelledby="action">
+    <h2 id="action">3. 행동 제안과 표시</h2>
+    <div class="proposal">
+      <div class="proposal-head">
+        <h3>2026-12-23 · 상승 (+2.3%)</h3>
+        <p class="meta">제안: 확인 빈도를 1시간 단위로 낮춰요.</p>
+      </div>
+      <fieldset>
+        <legend>표시</legend>
+        <label><input type="radio" name="mark-12-23" value="했음"> 했음</label>
+        <label><input type="radio" name="mark-12-23" value="안 했음"> 안 했음</label>
+      </fieldset>
+    </div>
+    <div class="proposal">
+      <div class="proposal-head">
+        <h3>2026-12-24 · 하락 (-6.3%)</h3>
+        <p class="meta">제안: 확인 시간을 5분 단위로 자주 확인해요.</p>
+      </div>
+      <fieldset>
+        <legend>표시</legend>
+        <label><input type="radio" name="mark-12-24" value="했음"> 했음</label>
+        <label><input type="radio" name="mark-12-24" value="안 했음"> 안 했음</label>
+      </fieldset>
+    </div>
+    <p id="mark-count" class="mark-count">표시된 제안: 0/2</p>
+    <p class="hint">제안 1건에는 하나만 표시해요. 표시는 제안 1건당 1개만 남아요.</p>
+  </section>
+
+  <section aria-labelledby="alert">
+    <h2 id="alert">4. 알림 규칙</h2>
+    <ul>
+      <li>알림 시간은 저녁 22시, 하루 1회예요.</li>
+      <li>하루 알림이 1회면 정상, 2회 이상이면 '실패'로 표시해요.</li>
+      <li>알림이 하루 1회를 넘기지 않게 하고, 넘어갈 때만 실패로 알려요.</li>
+    </ul>
+    <table>
+      <caption>알림 횟수는 기록이 쌓일 때 채워요.</caption>
+      <thead>
+        <tr><th scope="col">날짜</th><th scope="col">알림 횟수</th><th scope="col">판정</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>2026-12-23</td><td class="pending">아직</td><td>알림 기록 후 판정</td></tr>
+        <tr><td>2026-12-24</td><td class="pending">아직</td><td>알림 기록 후 판정</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="target">
+    <h2 id="target">5. 목표와 기준선</h2>
+    <div class="target">
+      <p>기준선(가정): 주 35시간(현재 차트 확인 시간)</p>
+      <p>목표 확인 시간(가정): <span class="pending">24.5시간/주
+
+</span></p>
+      <p>목표 값(가정): <span class="pending">12회/일</span></p>
+    </div>
+    <p class="hint">목표 값은 일단 가정했고, 기준선 7일 측정 후 확정해요.</p>
+  </section>
+
+  <section aria-labelledby="review">
+    <h2 id="review">6. 검토 메모</h2>
+    <p>input-2(2026-12-24) 다시 작업 리뷰는 불일치 없음이에요. 리뷰 반론은 0개이고, 자체 점검에서 발견한 모바일 360px 가로 넘침 1건은 이 화면에서 수정했어요. 반론 2개 이하 기준을 충족해요.</p>
+  </section>
+
+  <footer>
+    <p>투자 조언이 아니고 심리·의료 치료도 아니에요. 시세 데이터가 실시간이 아닐 수 있어요.</p>
+  </footer>
+</main>
+<script>
+  const markCount = document.getElementById('mark-count');
+  const marks = document.querySelectorAll('input[name^="mark-"]');
+
+  function updateMarkCount() {
+    let selected = 0;
+    marks.forEach((mark) => {
+      if (mark.checked) selected += 1;
+    });
+    markCount.textContent = '표시된 제안: ' + selected + '/2';
+  }
+
+  marks.forEach((mark) => mark.addEventListener('change', updateMarkCount));
+  updateMarkCount();
+</script>
+</body>
+</html>

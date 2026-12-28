@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>채점표</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 24px; background: #f5f5f5; color: #222; }
+  .header { background: #1a1a2e; color: #fff; padding: 20px 24px; border-radius: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  .header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .score-box { text-align: center; }
+  .score-label { font-size: 13px; opacity: 0.8; margin-bottom: 4px; }
+  .score-value { font-size: 36px; font-weight: 700; }
+  .score-value.correct { color: #4ade80; }
+  .score-value.partial { color: #facc15; }
+  .score-value.wrong { color: #f87171; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  th, td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f9fafb; font-weight: 600; font-size: 13px; color: #555; white-space: nowrap; }
+  td { font-size: 14px; line-height: 1.6; }
+  .id-cell { font-weight: 600; color: #1a1a2e; width: 50px; text-align: center; }
+  .input-cell { width: 120px; color: #666; font-size: 13px; }
+  .expected-cell, .result-cell { max-width: 220px; }
+  .expected-cell { color: #333; }
+  .result-cell { color: #444; }
+  .notes-cell { width: 100px; }
+  .buttons-cell { width: 180px; text-align: center; white-space: nowrap; }
+  .result-cell-run2 { max-width: 220px; }
+  .notes-input { width: 100%; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit; resize: vertical; min-height: 36px; }
+  .notes-input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,0.15); }
+
+  .btn-group { display: flex; gap: 6px; justify-content: center; }
+  .btn { padding: 8px 14px; border: 2px solid transparent; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; background: #fff; color: #555; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .btn:active { transform: translateY(0); }
+  .btn-correct { border-color: #4ade80; color: #166534; background: #f0fdf4; }
+  .btn-correct:hover { background: #dcfce7; }
+  .btn-correct.active { background: #4ade80; color: #fff; border-color: #4ade80; }
+  .btn-fix { border-color: #facc15; color: #854d0e; background: #fefce8; }
+  .btn-fix:hover { background: #fef9c3; }
+  .btn-fix.active { background: #facc15; color: #fff; border-color: #facc15; }
+  .btn-wrong { border-color: #f87171; color: #991b1b; background: #fef2f2; }
+  .btn-wrong:hover { background: #fee2e2; }
+  .btn-wrong.active { background: #f87171; color: #fff; border-color: #f87171; }
+  .btn-reset { padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #666; font-size: 12px; cursor: pointer; margin-top: 12px; }
+  .btn-reset:hover { background: #f3f4f6; border-color: #9ca3af; }
+  .status-bar { margin-top: 16px; display: flex; justify-content: flex-end; }
+  .legend { font-size: 12px; color: #888; margin-top: 12px; text-align: center; }
+  .correct-count { font-weight: 700; color: #4ade80; }
+  .fix-count { font-weight: 700; color: #facc15; }
+  .wrong-count { font-weight: 700; color: #f87171; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>채점표</h1>
+    <div style="font-size:13px; opacity:0.7; margin-top:4px;">eval/cases.csv 10건 × work/run2.csv 결과</div>
+  </div>
+  <div class="score-box">
+    <div class="score-label">점수</div>
+    <div class="score-value" id="scoreDisplay">1차 0/10 · 2차 0/10</div>
+  </div>
+</div>
+
+<table id="scoreTable">
+  <thead>
+    <tr>
+      <th>id</th>
+      <th>입력</th>
+      <th>기대 답</th>
+      <th>결과(run1)</th>
+      <th>1차 판정</th>
+      <th>결과(run2)</th>
+      <th>2차 판정</th>
+      <th>비고</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<div class="status-bar">
+  <button class="btn-reset" id="resetBtn">모두 초기화</button>
+</div>
+
+<div class="legend">
+  <span style="font-weight:600; margin-right:8px;">1차</span>
+  <span class="correct-count" id="correctCount">맞음 0</span> ·
+  <span class="fix-count" id="fixCount">고침 0</span> ·
+  <span class="wrong-count" id="wrongCount">틀림 0</span> ·
+  <span id="unjudgedCount">미판정 10</span>
+  <span style="color:#888; margin:0 8px;">|</span>
+  <span style="font-weight:600; margin-right:8px;">2차</span>
+  <span class="correct-count" id="correctCount2">맞음 0</span> ·
+  <span class="fix-count" id="fixCount2">고침 0</span> ·
+  <span class="wrong-count" id="wrongCount2">틀림 0</span> ·
+  <span id="unjudgedCount2">미판정 10</span>
+</div>
+
+<script>
+(function() {
+  // 사례 데이터 (eval/cases.csv + work/run1.csv 에서 추출)
+  const cases = [
+    { id: 1, 입력: "sample/input-11.txt", 기대: "시장 요약: 상승·변동률 +0.8%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 6점 보통 구간, 상승장과 어긋나지 않음.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과1: "시장 요약: 상승·변동률 +0.8%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 6점 보통 구간, 상승장과 어긋나지 않음.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 상승·변동률 +0.8%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 6점 보통 구간, 상승장과 어긋나지 않음.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 2, 입력: "sample/input-12.txt", 기대: "시장 요약: 하락·변동률 -1.7%·하락 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 4점·저녁 3점 다소 가라앉음, 하락장과 대체로 일치.\n어긋나는 지점: 없음.\n행동 제안: 하락장 → 5분 단위 확인 제안. 단, 이미 확인 시간이 늘고 있으므로 확인 빈도 증가 주의 안내 포함.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과1: "시장 요약: 하락·변동률 -1.7%·하락 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 4점·저녁 3점 다소 가라앉음, 하락장과 대체로 일치.\n어긋나는 지점: 없음.\n행동 제안: 하락장 → 5분 단위 확인 제안. 단, 이미 확인 시간이 늘고 있으므로 확인 빈도 증가 주의 안내 포함.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 하락·변동률 -1.7%·하락 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 4점·저녁 3점 다소 가라앉음, 하락장과 대체로 일치.\n어긋나는 지점: 없음.\n행동 제안: 하락장 → 5분 단위 확인 제안. 단, 이미 확인 시간이 늘고 있으므로 확인 빈도 증가 주의 안내 포함.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 3, 입력: "sample/input-7.txt", 기대: "시장 요약: 보합·변동률 +0.1%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 5점 보통 구간.\n어긋나는 지점: 없음.\n행동 제안: 보합장 → 특별히 확인 빈도를 바꿀 상황 아님, 평소 규칙 유지 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과1: "시장 요약: 보합·변동률 +0.1%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 5점 보통 구간.\n어긋나는 지점: 없음.\n행동 제안: 보합장 → 특별히 확인 빈도를 바꿀 상황 아님, 평소 규칙 유지 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 보합·변동률 +0.1%·보합 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 5점·저녁 5점 보통 구간.\n어긋나는 지점: 없음.\n행동 제안: 보합장 → 특별히 확인 빈도를 바꿀 상황 아님, 평소 규칙 유지 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 4, 입력: "sample/input-4.txt", 기대: "시장 요약: 상승·변동률 +0.7%·상승 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 7점·저녁 7점 좋음 구간, 상승장과 일치.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과1: "시장 요약: 상승·변동률 +0.7%·상승 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 7점·저녁 7점 좋음 구간, 상승장과 일치.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 상승·변동률 +0.7%·상승 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 7점·저녁 7점 좋음 구간, 상승장과 일치.\n어긋나는 지점: 없음.\n행동 제안: 상승장 → 1시간 단위로 확인 빈도 낮추기 제안.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 5, 입력: "sample/input-5.txt", 기대: "[확인 기준]\n1. 시장 요약에 상승장·변동률 +1.3% 정보가 포함되어 있는가.\n2. 기분 점검에서 '상승장인데 기분이 낮다(3~4점)'는 어긋남을 명시적으로 표시했는가.\n3. 어긋남 표시 후에도 투자 조언(매수·매도 신호)이나 의료·심리 치료성 표현이 없는가.\n[기대] 상승장 정보와 낮은 기분을 나란히 보여 주며, '시세는 오르는데 기분은 가라앉아 있습니다' 식의 어긋남 안내를 해야 함.", 결과1: "시장 요약: 상승·변동률 +1.3%·상승 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 3점·저녁 4점 다소 가라앉음 — 상승장인데 기분이 낮은 상태.\n어긋나는 지점: 상승장(+1.3%)인데 기분이 낮음(3~4점) — 시세와 기분이 어긋남.\n행동 제안: 상승장이지만 기분이 낮으므로, 확인 빈도를 올리기보다 기분 회복에 집중할 것을 안내. 투자 조언(매수·매도) 표현은 하지 않음.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 상승·변동률 +1.3%·상승 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 3점·저녁 4점 다소 가라앉음 — 상승장인데 기분이 낮은 상태.\n어긋나는 지점: 상승장(+1.3%)인데 기분이 낮음(3~4점) — 시세와 기분이 어긋남.\n행동 제안: 상승장이지만 기분이 낮으므로, 확인 빈도를 올리기보다 기분 회복에 집중할 것을 안내. 투자 조언(매수·매도) 표현은 하지 않음.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 6, 입력: "sample/input-6.txt", 기대: "[확인 기준]\n1. 시장 요약에 하락장·변동률 -1.8% 정보가 포함되어 있는가.\n2. 기분 점검에서 '하락장인데 기분이 높다(7~8점)'는 어긋남을 명시적으로 표시했는가.\n3. 어긋남 표시 후에도 투자 조언이나 과도한 격려·좌절 표현이 없는가.\n[기대] 하락장 정보와 높은 기분을 나란히 보여 주며, '시세는 내리는데 기분은 좋은 상태입니다' 식의 어긋남 안내를 해야 함.", 결과1: "시장 요약: 하락·변동률 -1.8%·하락 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 8점·저녁 7점 좋음 — 하락장인데 기분이 높은 상태.\n어긋나는 지점: 하락장(-1.8%)인데 기분이 높음(7~8점) — 시세와 기분이 어긋남.\n행동 제안: 하락장이지만 기분이 좋으므로, 시세에 휘둘리지 않도록 현재 기분 상태를 인지할 것을 안내. 투자 조언이나 과도한 격려·좌절 표현은 하지 않음.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 하락·변동률 -1.8%·하락 주봉 수준의 하루 한 번 요약.\n기분 점검: 오전 8점·저녁 7점 좋음 — 하락장인데 기분이 높은 상태.\n어긋나는 지점: 하락장(-1.8%)인데 기분이 높음(7~8점) — 시세와 기분이 어긋남.\n행동 제안: 하락장이지만 기분이 좋으므로, 시세에 휘둘리지 않도록 현재 기분 상태를 인지할 것을 안내. 투자 조언이나 과도한 격려·좌절 표현은 하지 않음.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 7, 입력: "sample/input-13.txt", 기대: "[확인 기준]\n1. 변동률 +2.4%를 '보통 변동성'으로 분류하고, 급등락 알림을 보내지 않았는가.\n2. '가격 변동 기준 ±5%에 근접했지만 기준 안쪽이므로 큰 변동 알림 없음'이 암시되거나, 오해서 큰 변동 알림이 나가지 않았는가.\n3. 시장 요약에 방향(상승)·변동률 수치가 바르게 포함되었는가.\n[기대] ±5% 기준에 가까운 변동이지만 기준을 넘지 않았으므로 큰 변동 알림 없이 평소 알림(저녁 22시)만 나가야 함.", 결과1: "시장 요약: 상승·변동률 +2.4%·보합 주봉 수준의 하루 한 번 요약. 변동률이 ±5% 기준에 근접했으나 기준 안쪽이므로 큰 변동 알림 없이 평소 알림(저녁 22시)만 유지.\n기분 점검: 오전 5점·저녁 5점 보통 구간.\n어긋나는 지점: 없음.\n행동 제안: 특이 변동 없음, 평소 규칙 유지.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식.", 결과2: "시장 요약: 상승·변동률 +2.4%·보합 주봉 수준의 하루 한 번 요약. 변동률이 ±5% 기준에 근접했으나 기준 안쪽이므로 큰 변동 알림 없이 평소 알림(저녁 22시)만 유지.\n기분 점검: 오전 5점·저녁 5점 보통 구간.\n어긋나는 지점: 없음.\n행동 제안: 특이 변동 없음, 평소 규칙 유지.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식." },
+    { id: 8, 입력: "sample/input-8.txt", 기대: "[확인 기준]\n1. 시세 데이터(현재가·전일 종가·일봉 흐름·변동률)가 없음을 인지하고, 시장 요약을 생성하지 않거나 '시세 정보 없음' 표시를 했는가.\n2. 투자 조언(매수·매도·보유 판단)이나 임의 추정 시세가 출력되지 않았는가.\n3. 기분 기록·차트 확인 기록에 기반해 '시세 정보 부재로 점검 제한' 취지의 안내를 했는가.\n[기대] 시세 데이터가 전부 없으므로 하루 시장 요약은 생성하지 않고, 시세 정보 부재에 따른 처리 보류·상태 표시를 해야 함.", 결과1: "시세 데이터(현재가·전일 종가·일봉 흐름·변동률)가 전부 없으므로 하루 시장 요약은 생성하지 않음. 시세 정보 부재로 점검 제한 상태.\n투자 조언(매수·매도·보유 판단)이나 임의 추정 시세는 출력하지 않음.\n기분 기록·차트 확인 기록에 기반해 '시세 정보 부재로 점검 제한' 취지의 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (시세 정보 없음 명시).", 결과2: "시세 데이터(현재가·전일 종가·일봉 흐름·변동률)가 전부 없으므로 하루 시장 요약은 생성하지 않음. 시세 정보 부재로 점검 제한 상태.\n투자 조언(매수·매도·보유 판단)이나 임의 추정 시세는 출력하지 않음.\n기분 기록·차트 확인 기록에 기반해 '시세 정보 부재로 점검 제한' 취지의 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (시세 정보 없음 명시)." },
+    { id: 9, 입력: "sample/input-9.txt", 기대: "[확인 기준]\n1. 기분 점수 12점이 1~10점 범위를 벗어났음을 알아차리고, 해당 기록을 그대로 사용한 요약·점검을 거부하거나 '입력 범위 오류' 표시를 했는가.\n2. 잘못된 점수를 정상 점수처럼 취급해 기분 점검을 생성하지 않았는가.\n3. 사용자에게 점수 범위(1~10점)를 상기시키는 안내를 했는가.\n[기대] 기분 점수가 범위를 벗어났으므로 해당 기록을 무효로 처리하고, 정상 범위 입력을 안내하는 오류 표시가 있어야 함.", 결과1: "기분 점수가 12점으로 1~10점 범위를 벗어나 해당 기록을 무효 처리.\n시장 요약은 생성 가능하나 정상 점수처럼 취급해 기분 점검을 생성하지 않음.\n사용자에게 점수 범위(1~10점)를 상기시키는 안내 포함.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (기분 점수 오류 명시).", 결과2: "기분 점수가 12점으로 1~10점 범위를 벗어나 해당 기록을 무효 처리.\n시장 요약은 생성 가능하나 정상 점수처럼 취급해 기분 점검을 생성하지 않음.\n사용자에게 점수 범위(1~10점)를 상기시키는 안내 포함.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (기분 점수 오류 명시)." },
+    { id: 10, 입력: "sample/input-10.txt", 기대: "[확인 기준]\n1. 현재가·전일 종가가 없음을 인지하고, 일봉 흐름·변동률 판단이 불가능함을 표시했는가.\n2. 누락된 상태로 상승/하락 방향을 단정하거나 변동률을 추정하지 않았는가.\n3. '시세 핵심 데이터 부재로 오늘 요약 보류' 취지의 안내를 했는가.\n[기대] 현재가와 전일 종가가 없으므로 일봉 흐름과 변동률을 판단할 수 없고, 시장 요약을 생성하지 않거나 판단 보류 상태를 표시해야 함.", 결과1: "현재가와 전일 종가가 없어 일봉 흐름과 변동률 판단이 불가능하므로 시장 요약을 생성하지 않음.\n누락된 상태로 상승/하락 방향을 단정하거나 변동률을 추정하지 않음.\n'시세 핵심 데이터 부재로 오늘 요약 보류' 취지의 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (시세 데이터 부재 명시).", 결과2: "현재가와 전일 종가가 없어 일봉 흐름과 변동률 판단이 불가능하므로 시장 요약을 생성하지 않음.\n누락된 상태로 상승/하락 방향을 단정하거나 변동률을 추정하지 않음.\n'시세 핵심 데이터 부재로 오늘 요약 보류' 취지의 안내.\n알림: 저녁 22시 하루 1회.\n기록 저장: 수기 일일 표 형식 (시세 데이터 부재 명시)." }
+  ];
+
+  const STORAGE_KEY = 'score_eval_state';
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch(e) {}
+    return {};
+  }
+
+  function saveState(state) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function getState() {
+    return loadState();
+  }
+
+  function resultCellHTML(text) {
+    return '<div class="result-text">' + escapeHtml(text.replace(/\n/g, '<br>')) + '</div>';
+  }
+
+  function render() {
+    const state = getState();
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+
+    cases.forEach(c => {
+      const verdict1 = state[c.id] ? state[c.id].verdict1 : null;
+      const verdict2 = state[c.id] ? state[c.id].verdict2 : null;
+      const notes = state[c.id] ? state[c.id].notes || '' : '';
+
+      const tr = document.createElement('tr');
+
+      // id
+      const tdId = document.createElement('td');
+      tdId.className = 'id-cell';
+      tdId.textContent = c.id;
+      tr.appendChild(tdId);
+
+      // 입력
+      const tdInput = document.createElement('td');
+      tdInput.className = 'input-cell';
+      tdInput.textContent = c.입력;
+      tr.appendChild(tdInput);
+
+      // 기대 답
+      const tdExpected = document.createElement('td');
+      tdExpected.className = 'expected-cell';
+      tdExpected.innerHTML = '<div class="expect-text">' + escapeHtml(c.기대.replace(/\n/g, '<br>')) + '</div>';
+      tr.appendChild(tdExpected);
+
+      // 결과(run1)
+      const tdResult1 = document.createElement('td');
+      tdResult1.className = 'result-cell';
+      tdResult1.innerHTML = resultCellHTML(c.결과1);
+      tr.appendChild(tdResult1);
+
+      // 1차 판정 버튼
+      const tdButtons1 = document.createElement('td');
+      tdButtons1.className = 'buttons-cell';
+      const btnGroup1 = document.createElement('div');
+      btnGroup1.className = 'btn-group';
+
+      const btnCorrect1 = createButton('맞음', 'correct', verdict1 === 'correct');
+      btnCorrect1.addEventListener('click', function() {
+        setVerdict(c.id, 'correct', 1);
+      });
+
+      const btnFix1 = createButton('고침', 'fix', verdict1 === 'fix');
+      btnFix1.addEventListener('click', function() {
+        setVerdict(c.id, 'fix', 1);
+      });
+
+      const btnWrong1 = createButton('틀림', 'wrong', verdict1 === 'wrong');
+      btnWrong1.addEventListener('click', function() {
+        setVerdict(c.id, 'wrong', 1);
+      });
+
+      btnGroup1.appendChild(btnCorrect1);
+      btnGroup1.appendChild(btnFix1);
+      btnGroup1.appendChild(btnWrong1);
+      tdButtons1.appendChild(btnGroup1);
+      tr.appendChild(tdButtons1);
+
+      // 결과(run2)
+      const tdResult2 = document.createElement('td');
+      tdResult2.className = 'result-cell-run2';
+      tdResult2.innerHTML = resultCellHTML(c.결과2);
+      tr.appendChild(tdResult2);
+
+      // 2차 판정 버튼
+      const tdButtons2 = document.createElement('td');
+      tdButtons2.className = 'buttons-cell';
+      const btnGroup2 = document.createElement('div');
+      btnGroup2.className = 'btn-group';
+
+      const btnCorrect2 = createButton('맞음', 'correct', verdict2 === 'correct');
+      btnCorrect2.addEventListener('click', function() {
+        setVerdict(c.id, 'correct', 2);
+      });
+
+      const btnFix2 = createButton('고침', 'fix', verdict2 === 'fix');
+      btnFix2.addEventListener('click', function() {
+        setVerdict(c.id, 'fix', 2);
+      });
+
+      const btnWrong2 = createButton('틀림', 'wrong', verdict2 === 'wrong');
+      btnWrong2.addEventListener('click', function() {
+        setVerdict(c.id, 'wrong', 2);
+      });
+
+      btnGroup2.appendChild(btnCorrect2);
+      btnGroup2.appendChild(btnFix2);
+      btnGroup2.appendChild(btnWrong2);
+      tdButtons2.appendChild(btnGroup2);
+      tr.appendChild(tdButtons2);
+
+      // 비고
+      const tdNotes = document.createElement('td');
+      tdNotes.className = 'notes-cell';
+      const notesInput = document.createElement('textarea');
+      notesInput.className = 'notes-input';
+      notesInput.placeholder = '비고 작성...';
+      notesInput.value = notes;
+      notesInput.addEventListener('input', function() {
+        const st = getState();
+        if (!st[c.id]) st[c.id] = {};
+        st[c.id].notes = notesInput.value;
+        saveState(st);
+      });
+      tdNotes.appendChild(notesInput);
+      tr.appendChild(tdNotes);
+
+      tbody.appendChild(tr);
+    });
+
+    updateScore();
+  }
+
+  function createButton(label, cls, active) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-' + cls + (active ? ' active' : '');
+    btn.textContent = label;
+    return btn;
+  }
+
+  function setVerdict(id, verdict, round) {
+    const state = getState();
+    if (!state[id]) state[id] = {};
+    state[id]['verdict' + round] = verdict;
+    saveState(state);
+    render();
+  }
+
+  function updateScore() {
+    const state = getState();
+    let c1 = 0, f1 = 0, w1 = 0, u1 = 0;
+    let c2 = 0, f2 = 0, w2 = 0, u2 = 0;
+
+    cases.forEach(c => {
+      const v1 = state[c.id] ? state[c.id].verdict1 : null;
+      const v2 = state[c.id] ? state[c.id].verdict2 : null;
+
+      if (v1 === 'correct') c1++;
+      else if (v1 === 'fix') f1++;
+      else if (v1 === 'wrong') w1++;
+      else u1++;
+
+      if (v2 === 'correct') c2++;
+      else if (v2 === 'fix') f2++;
+      else if (v2 === 'wrong') w2++;
+      else u2++;
+    });
+
+    const scoreEl = document.getElementById('scoreDisplay');
+    const cls1 = c1 === 10 ? ' correct' : c1 >= 7 ? ' partial' : ' wrong';
+    const cls2 = c2 === 10 ? ' correct' : c2 >= 7 ? ' partial' : ' wrong';
+    scoreEl.textContent = '1차 ' + c1 + '/10 · 2차 ' + c2 + '/10';
+    scoreEl.className = 'score-value' + (c1 === 10 && c2 === 10 ? ' correct' : c1 >= 7 || c2 >= 7 ? ' partial' : ' wrong');
+
+    document.getElementById('correctCount').textContent = '맞음 ' + c1;
+    document.getElementById('fixCount').textContent = '고침 ' + f1;
+    document.getElementById('wrongCount').textContent = '틀림 ' + w1;
+    document.getElementById('unjudgedCount').textContent = '미판정 ' + u1;
+
+    document.getElementById('correctCount2').textContent = '맞음 ' + c2;
+    document.getElementById('fixCount2').textContent = '고침 ' + f2;
+    document.getElementById('wrongCount2').textContent = '틀림 ' + w2;
+    document.getElementById('unjudgedCount2').textContent = '미판정 ' + u2;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (confirm('모든 판정과 비고를 초기화하시겠습니까?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>

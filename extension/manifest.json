@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "거래소 사용 시간 기록",
+  "version": "1.1",
+  "description": "지정한 거래소 도메인을 열어 둔 시간과 실제로 보고 있던 시간을 기록하고, 팝업으로 현재 세션과 간단한 조언/알람을 보여줘요. 자동 기록, 알림, 오늘 기록 내보내기를 지원해요.",
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "storage",
+    "alarms",
+    "notifications",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "거래소 시간 기록"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

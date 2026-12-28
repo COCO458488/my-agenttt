@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>현황판 — 주가 상황에 따른 기분상태 맞추기</title>
+<style>
+  :root {
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --line: #1f2937;
+    --paper: #0f172a;
+    --soft: #0b1220;
+    --accent: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 56px;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(34, 197, 94, 0.10), transparent 45%),
+      var(--soft);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: clamp(24px, 4vw, 48px);
+  }
+  header { margin-bottom: 12px; }
+  .eyebrow {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  h1 {
+    margin: 0 0 14px;
+    font-size: clamp(1.5rem, 3.6vw, 2.1rem);
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .lead {
+    margin: 0;
+    padding: 16px 18px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--accent);
+    border-radius: 10px;
+  }
+  section {
+    margin-top: 34px;
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 1.3rem;
+    line-height: 1.45;
+    font-weight: 700;
+  }
+  h2 .num {
+    display: inline-block;
+    min-width: 2.4em;
+    color: var(--accent);
+  }
+  h3 {
+    margin: 20px 0 8px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #bbf7d0;
+  }
+  p { margin: 0 0 12px; }
+  ul, ol {
+    margin: 0 0 12px;
+    padding-left: 1.4em;
+  }
+  li {
+    margin: 0 0 8px;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  li::marker { color: var(--accent); }
+  .one-line {
+    margin: 0;
+    padding: 16px 18px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 1.05rem;
+  }
+  .one-line strong { color: var(--accent); }
+  .table-wrap {
+    margin: 14px 0 8px;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--paper);
+    font-size: 0.98rem;
+  }
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 0.9rem;
+    color: var(--muted);
+    padding: 0 0 8px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  thead th {
+    background: #14532d;
+    color: #f0fdf4;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+  tbody tr:nth-child(even) { background: #111c2e; }
+  tbody th[scope="row"] {
+    background: #12203a;
+    font-weight: 700;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.done {
+    background: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+  }
+  .badge.todo {
+    background: rgba(148, 163, 184, 0.12);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+  }
+  .pending { color: #94a3b8; }
+  .links li { margin-bottom: 6px; }
+  .links a {
+    color: #7dd3fc;
+    text-underline-offset: 3px;
+  }
+  .links a:hover { color: #bae6fd; }
+  .small {
+    margin: 10px 0 0;
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  @media (max-width: 720px) {
+    body { padding: 14px 10px 40px; font-size: 16px; }
+    main { padding: 22px 16px 30px; border-radius: 14px; }
+  }
+  @media (max-width: 680px) {
+    .table-wrap { margin-right: -2px; margin-left: -2px; overflow: visible; }
+    table { font-size: 0.95rem; }
+    thead { display: none; }
+    tbody, tr, th, td { display: block; width: 100%; }
+    tbody tr {
+      margin: 0 0 14px;
+      padding: 6px 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper);
+    }
+    tbody tr:nth-child(even) { background: var(--paper); }
+    tbody th, tbody td {
+      border: 0;
+      border-top: 1px dashed var(--line);
+      padding: 10px 14px;
+    }
+    tbody tr > th:first-child, tbody tr > td:first-child {
+      border-top: 0;
+      padding-top: 14px;
+    }
+    tbody th, tbody td { display: flex; gap: 12px; align-items: baseline; }
+    tbody th::before, tbody td::before {
+      flex: 0 0 8.5em;
+      content: attr(data-label);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .badge { margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">현황판</p>
+    <h1>주가 상황에 따른 기분상태 맞추기</h1>
+    <p class="lead">과제 진행 상황을 한 화면에서 보는 현황판이에요. Day 2와 Day 3은 완료이고, Day 4부터 Day 6은 예정이에요.</p>
+  </header>
+
+  <section>
+    <h2><span class="num">1.</span>과제 한 줄</h2>
+    <p class="one-line"><strong>「주가 상황에 따른 기분상태 맞추기」 과제 — 담당: 문서 담당</strong></p>
+  </section>
+
+  <section>
+    <h2><span class="num">2.</span>지금과 목표</h2>
+    <p>지표와 지금 값, 목표 값, 재는 방법, 점수를 한 표로 정리했어요. 목표 값은 일단 가정했고, 기준선 7일 측정 후 확정해요.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>지표와 지금 값, 목표 값, 재는 방법, 점수</caption>
+        <thead>
+          <tr>
+            <th scope="col">지표</th>
+            <th scope="col">지금 값</th>
+            <th scope="col">목표 값</th>
+            <th scope="col">재는 방법</th>
+            <th scope="col">점수</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" data-label="지표">주간 차트 확인 시간</th>
+            <td data-label="지금 값">주 35시간</td>
+            <td data-label="목표 값"><span class="pending">가정 24.5시간/주
+
+</span></td>
+            <td data-label="재는 방법">수기 표나 앱 로그의 확인 시간을 합산해 주간 합계</td>
+            <td data-label="점수"><span class="pending">아직</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="지표">하루 확인 횟수</th>
+            <td data-label="지금 값">하루 약 15회</td>
+            <td data-label="목표 값"><span class="pending">가정 12회/일</span></td>
+            <td data-label="재는 방법">수기 표나 앱 로그의 확인 건수를 세어 하루 횟수</td>
+            <td data-label="점수"><span class="pending">아직</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="지표">기분과 시세의 대조</th>
+            <td data-label="지금 값"><span class="pending">아직</span></td>
+            <td data-label="목표 값"><span class="pending">아직</span></td>
+            <td data-label="재는 방법">수기 표의 기분 점수와 시세 기록을 대조</td>
+            <td data-label="점수"><span class="pending">아직</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="지표">제안 행동 사용 여부</th>
+            <td data-label="지금 값"><span class="pending">아직</span></td>
+            <td data-label="목표 값"><span class="pending">아직</span></td>
+            <td data-label="재는 방법">사용자가 표시한 제안 행동 기록으로 사용 여부를 셈</td>
+            <td data-label="점수"><span class="pending">아직</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="지표">분류가 틀린 결제</th>
+            <td data-label="지금 값"></td>
+            <td data-label="목표 값"></td>
+            <td data-label="재는 방법"></td>
+            <td data-label="점수">1차 10건 / 2차 10건</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">3.</span>로드맵</h2>
+    <p>Day 2부터 Day 6까지 목표와 확인할 것, 상태를 정리했어요.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>Day 2~6 로드맵</caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">목표</th>
+            <th scope="col">확인할 것</th>
+            <th scope="col">상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" data-label="Day">Day 2</th>
+            <td data-label="목표">주제와 에이전트 팀 정하기</td>
+            <td data-label="확인할 것">agents-plan.md의 팀(계획·개발·리뷰·평가·문서 담당)과 주제('주가 상황에 따른 기분상태 맞추기')가 맞는지</td>
+            <td data-label="상태"><span class="badge done">완료</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="Day">Day 3</th>
+            <td data-label="목표">검수 단위로 나눠 맡기기</td>
+            <td data-label="확인할 것">각 담당의 맡은 일과 규칙 한 줄이 주제 범위와 맞는지</td>
+            <td data-label="상태"><span class="badge done">완료</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="Day">Day 4</th>
+            <td data-label="목표">채점하고 고치기</td>
+            <td data-label="확인할 것">평가 담당이 건마다 맞음·불일치를 표로 내고 고치지 않는지</td>
+            <td data-label="상태"><span class="badge done">완료</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="Day">Day 5</th>
+            <td data-label="목표">GitHub에 올리고 발표 준비</td>
+            <td data-label="확인할 것">결과물 링크와 발표 준비 상태</td>
+            <td data-label="상태"><span class="badge todo">예정</span></td>
+          </tr>
+          <tr>
+            <th scope="row" data-label="Day">Day 6</th>
+            <td data-label="목표">발표</td>
+            <td data-label="확인할 것">5개 항목 순서대로 발표했는지</td>
+            <td data-label="상태"><span class="badge todo">예정</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">4.</span>막힌 것과 도움이 필요한 것</h2>
+    <p>topic.html을 근거로 막힌 것과 도움이 필요한 것을 나눠 적었어요.</p>
+    <h3>막힌 것</h3>
+    <p>지금은 막힌 것이 없어요.</p>
+    <h3>도움이 필요한 것</h3>
+    <ul>
+      <li>2주 기준선 동안 수기 표(확인 시간·기분 점수·제안 행동 사용 여부)를 실제로 기록할 수 있는 형태.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">5.</span>결과물 링크</h2>
+    <p>이 폴더에 있는 파일을 상대 경로로 연결했어요.</p>
+    <ul class="links">
+      <li><a href="index.html">index.html</a> — 이 현황판</li>
+      <li><a href="topic.html">topic.html</a> — 주제 문서</li>
+      <li><a href="agents-plan.md">agents-plan.md</a> — 에이전트 계획표</li>
+      <li><a href="draft.md">draft.md</a> — 초안</li>
+      <li><a href="agents-memo.txt">agents-memo.txt</a> — 일상 메모</li>
+    </ul>
+  </section>
+
+  <p class="small">목표 값은 가정이며, 기준선 7일 측정 후 확정해요.</p>
+</main>
+</body>
+</html>

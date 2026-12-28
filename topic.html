@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주가 상황에 따른 기분상태 맞추기</title>
+<style>
+  :root {
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --line: #1f2937;
+    --paper: #0f172a;
+    --soft: #0b1220;
+    --accent: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(34, 197, 94, 0.10), transparent 45%),
+      var(--soft);
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 17px;
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+    background-size: 24px 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 32px clamp(18px, 4vw, 48px) 40px;
+  }
+  h1 {
+    margin: 0 0 20px;
+    font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  .lead {
+    margin: 0 0 18px;
+    padding: 18px 20px;
+    background: var(--paper);
+    border-left: 5px solid var(--accent);
+    border-radius: 10px;
+    font-size: 1.05rem;
+  }
+  .key-numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 24px;
+    padding: 0;
+    list-style-position: inside;
+  }
+  .key-numbers li {
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .key-numbers strong {
+    display: inline;
+    margin-right: 4px;
+    color: var(--accent);
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  section {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  h2 span {
+    display: inline-block;
+    min-width: 2em;
+    color: var(--accent);
+  }
+  h3 {
+    margin: 18px 0 8px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  p { margin: 0 0 12px; }
+  ul, ol {
+    margin: 0 0 12px;
+    padding-left: 1.3em;
+  }
+  li {
+    margin: 0 0 6px;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  li::marker { color: var(--accent); }
+  .small { font-size: 0.95rem; color: var(--muted); }
+  .note {
+    margin: 16px 0 0;
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.98rem;
+  }
+  .table-wrap {
+    margin: 14px 0 12px;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 0;
+    background: var(--paper);
+  }
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 0.9rem;
+    color: var(--muted);
+    padding: 0 0 8px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  thead th {
+    background: #14532d;
+    color: #f0fdf4;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  tbody tr:nth-child(even) { background: #111c2e; }
+  .flow, .timeline, .scope, .split {
+    margin: 20px 0;
+  }
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .flow-step {
+    flex: 1;
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .flow-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .flow-arrow {
+    align-self: center;
+    color: var(--accent);
+    font-size: 1.4rem;
+  }
+  .timeline {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .timeline-step { flex: 1; }
+  .timeline-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .timeline-line {
+    flex: 1;
+    height: 2px;
+    background: var(--line);
+  }
+  .scope, .split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .scope > div, .split-card {
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .tag {
+    display: inline-block;
+    margin-bottom: 6px;
+    color: var(--accent);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .value {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .chart-motif {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 8px 0 24px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  @media (max-width: 720px) {
+    .key-numbers { grid-template-columns: 1fr; }
+    .flow { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); align-self: center; }
+    .timeline { flex-direction: column; align-items: flex-start; }
+    .timeline-line { width: 2px; height: 24px; flex: 0 0 24px; }
+    .scope, .split { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    body { padding: 12px 10px 32px; font-size: 16px; }
+    main { padding: 22px 16px 28px; border-radius: 12px; }
+    .lead { padding: 16px; }
+    .table-wrap { margin-right: -4px; margin-left: -4px; }
+    thead { display: none; }
+    tbody tr {
+      display: block;
+      margin: 0 0 12px;
+      padding: 4px 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--paper);
+    }
+    tbody tr:nth-child(even) { background: var(--paper); }
+    td {
+      display: flex;
+      gap: 12px;
+      border: 0;
+      border-top: 1px dashed var(--line);
+      padding: 10px 14px;
+    }
+    td:first-child { border-top: 0; padding-top: 14px; }
+    td::before {
+      flex: 0 0 6.5em;
+      content: attr(data-label);
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="lead">비트코인 시세 한 줄과 하루 두 번의 기분 점수를 넣으면 시장 요약·기분 점검·행동 제안이 한 화면에 나오는 결과 화면이에요.</p>
+
+  <ol class="key-numbers">
+    <li><strong>주 35시간</strong><br>주간 차트 확인 시간의 현재 기준</li>
+    <li><strong>하루 2회</strong><br>기분 기록 횟수</li>
+    <li><strong>2주 기준선·4주 비교</strong><br>성공 측정 기간</li>
+  </ol>
+
+  <h1>주가 상황에 따른 기분상태 맞추기</h1>
+
+  <svg class="chart-motif" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <defs>
+      <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#22c55e" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <g stroke="#1f2937" stroke-width="1">
+      <line x1="0" y1="30" x2="1200" y2="30"/>
+      <line x1="0" y1="80" x2="1200" y2="80"/>
+      <line x1="0" y1="130" x2="1200" y2="130"/>
+      <line x1="0" y1="180" x2="1200" y2="180"/>
+    </g>
+    <path d="M0,170 L80,150 L160,160 L240,120 L320,130 L400,90 L480,110 L560,70 L640,100 L720,60 L800,90 L880,50 L960,80 L1040,40 L1120,70 L1200,30 L1200,220 L0,220 Z" fill="url(#chartFill)"/>
+    <polyline points="0,170 80,150 160,160 240,120 320,130 400,90 480,110 560,70 640,100 720,60 800,90 880,50 960,80 1040,40 1120,70 1200,30" fill="none" stroke="#22c55e" stroke-width="3" stroke-linejoin="round"/>
+    <g fill="#22c55e">
+      <rect x="120" y="110" width="8" height="40" rx="2"/>
+      <rect x="300" y="80" width="8" height="45" rx="2"/>
+      <rect x="520" y="60" width="8" height="40" rx="2"/>
+      <rect x="760" y="70" width="8" height="45" rx="2"/>
+    </g>
+    <g fill="#64748b">
+      <rect x="420" y="120" width="8" height="35" rx="2"/>
+      <rect x="680" y="140" width="8" height="30" rx="2"/>
+      <rect x="980" y="150" width="8" height="25" rx="2"/>
+    </g>
+  </svg>
+
+  <div class="flow" aria-label="입력에서 출력까지의 흐름">
+    <div class="flow-step"><span class="flow-label">입력</span>시세 한 줄 + 기분 점수</div>
+    <div class="flow-arrow" aria-hidden="true">→</div>
+    <div class="flow-step"><span class="flow-label">처리</span>요약 · 점검 · 제안</div>
+    <div class="flow-arrow" aria-hidden="true">→</div>
+    <div class="flow-step"><span class="flow-label">출력</span>한 화면 결과</div>
+  </div>
+
+  <section>
+    <h2><span>1.</span>사용자</h2>
+    <p>사용자는 김진민 한 명(Bitcoin 트레이더)이고, 하루 여러 번 차트를 확인해요. 낮에는 휴대폰, 21~24시에는 데스크톱을 쓰고, 그 외에는 평균 30분에 한 번 확인해요.</p>
+  </section>
+
+  <section>
+    <h2><span>2.</span>목적</h2>
+    <p>단기 등락에 기분이 과도하게 흔들리지 않도록 기록·점검·행동 제안을 돕는 루틴이에요. 주 35시간 차트 확인을 줄이는 것이 우선이고, 목표 시간은 기준선 후에 정해요. AI가 기분을 바꾸는 게 아니라 스스로 조절하도록 돕습니다.</p>
+  </section>
+
+  <section>
+    <h2><span>3.</span>입력</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>입력 항목</caption>
+        <thead>
+          <tr><th scope="col">항목</th><th scope="col">내용</th></tr>
+        </thead>
+        <tbody>
+          <tr><td data-label="항목">시세 데이터:</td><td data-label="내용">어제 대비 비트코인 시세 한 줄(일봉). 현재가·종가·일/주 흐름·변동률 참고. 바이비트 우선, 안 되면 OXK, 그다음 거래량 많은 곳. 일봉 갱신 시 기본, 15분봉 갱신 시마다.</td></tr>
+          <tr><td data-label="항목">자가 기분 기록:</td><td data-label="내용">1~10점, 하루 2회(오전 갱신 후, 23시 이후 취침 전). 점수와 구간 상태 기록.</td></tr>
+          <tr><td data-label="항목">차트 확인 기록:</td><td data-label="내용">앱 열림 시 자동 집계. 시각·횟수로 효과 측정.</td></tr>
+          <tr><td data-label="항목">사용자 설정:</td><td data-label="내용">알림 시간, 가격 변동 기준, 반응 규칙을 직접 변경.</td></tr>
+          <tr><td data-label="항목">'주가 상황':</td><td data-label="내용">비트코인 단기 방향(상승/하락)과 변동성(급등락).</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="scope" aria-label="수집 범위">
+      <div><span class="tag">수집</span><span class="value">일봉 1회 · 거래소 1곳</span></div>
+      <div><span class="tag">제외</span><span class="value">15분봉 · 다거래소 자동 폴백</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span>4.</span>출력</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>출력 항목</caption>
+        <thead>
+          <tr><th scope="col">항목</th><th scope="col">내용</th></tr>
+        </thead>
+        <tbody>
+          <tr><td data-label="항목">하루 1회 시장 요약:</td><td data-label="내용">일봉 기준 하루 한 번, 방향·폭·변동성.</td></tr>
+          <tr><td data-label="항목">기분 점검:</td><td data-label="내용">점수와 시장 상황을 나란히, 짧은 안내. 길이·톤은 기분 수준에 맞춤.</td></tr>
+          <tr><td data-label="항목">어긋나는 지점 표시:</td><td data-label="내용">하락인데 기분 좋은 경우 등 어긋난 지점 표시.</td></tr>
+          <tr><td data-label="항목">행동 제안:</td><td data-label="내용">하락은 5분 단위 확인, 상승은 1시간 단위로 빈도 낮추기.</td></tr>
+          <tr><td data-label="항목">알림:</td><td data-label="내용">정한 시간 하루 1회. 큰 변동 알림 없음. 하루 1회 제한.</td></tr>
+          <tr><td data-label="항목">기록 저장:</td><td data-label="내용">자동 주간 추세 대신 수기 일일 표. 주간 흐름을 눈으로.</td></tr>
+          <tr><td data-label="항목">채널:</td><td data-label="내용">휴대폰 단일 앱(또는 모바일 웹), 한 기기 저장, 동기화 없음.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="split" aria-label="상황별 확인 제안">
+      <div class="split-card"><span class="tag">하락</span><span class="value">5분 단위</span><span>더 자주 확인</span></div>
+      <div class="split-card"><span class="tag">상승</span><span class="value">1시간 단위</span><span>확인 빈도 낮추기</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span>5.</span>제약조건</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>제약조건</caption>
+        <thead>
+          <tr><th scope="col">구분</th><th scope="col">내용</th></tr>
+        </thead>
+        <tbody>
+          <tr><td data-label="구분">투자 조언 아님</td><td data-label="내용">매수·매도·보유 판단이나 매매 신호를 내지 않아요.</td></tr>
+          <tr><td data-label="구분">의료·심리 치료 아님</td><td data-label="내용">진단·치료하지 않고, 심하면 전문가 상담을 권해요.</td></tr>
+          <tr><td data-label="구분">알림 제한</td><td data-label="내용">확인 행동을 늘리지 않게 횟수·빈도를 제한하고, 즉시 알림은 보내지 않아요.</td></tr>
+          <tr><td data-label="구분">데이터 오류</td><td data-label="내용">실시간 아닐 수 있고 오류·결측이 있을 수 있어요. 판단 보류·상태 표시.</td></tr>
+          <tr><td data-label="구분">민감 정보</td><td data-label="내용">최소 수집, 저장 동의·삭제 기능.</td></tr>
+          <tr><td data-label="구분">감정 조작 금지</td><td data-label="내용">인위적 변화·과장된 격려 없이 선택지를 제시.</td></tr>
+          <tr><td data-label="구분">자산 범위</td><td data-label="내용">지금은 비트코인만.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span>6.</span>성공 기준</h2>
+    <p>2주 기준선 동안 수기 표(확인 횟수·기분 점수·제안 행동 사용 여부)를 남겨요. 지표는 주간 확인 시간, 하루 확인 횟수, 기분-시세 대조, 제안 행동 사용 여부예요. 자동 상관·사용률 계산은 하지 않고, 제안 행동은 사용자가 표시해요.</p>
+    <p>주 35시간 기준에서 확인 시간이 줄고, 등락이 기분을 과도하게 좌우하지 않으면 성공이에요. 목표 시간은 기준선 후에 정해요. 4주 뒤 수기 표 지표를 비교하되, 시간이 줄지 않거나 알림이 늘면 성공 아님. 하락 때 확인 증가 시간은 괜찮아요.</p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>성공 기준 지표별 현재 값과 목표 값</caption>
+        <thead>
+          <tr><th scope="col">지표</th><th scope="col">지금 값</th><th scope="col">목표 값</th><th scope="col">재는 방법</th></tr>
+        </thead>
+        <tbody>
+          <tr><td data-label="지표">주간 차트 확인 시간</td><td data-label="지금 값">주 35시간</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표나 앱 로그의 확인 시간을 합산해 주간 합계.</td></tr>
+          <tr><td data-label="지표">하루 확인 횟수</td><td data-label="지금 값">하루 약 15회</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표나 앱 로그의 확인 건수를 세어 하루 횟수.</td></tr>
+          <tr><td data-label="지표">기분과 시세의 대조</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">수기 표의 기분 점수와 시세 기록을 대조.</td></tr>
+          <tr><td data-label="지표">제안 행동 사용 여부</td><td data-label="지금 값">아직</td><td data-label="목표 값">아직</td><td data-label="재는 방법">사용자가 표시한 제안 행동 기록으로 사용 여부를 셈.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="timeline" aria-label="측정 일정">
+      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">2주 기준선</span><br>확인 시간·기분 기록</div>
+      <div class="timeline-line" aria-hidden="true"></div>
+      <div class="timeline-step"><span class="timeline-dot"></span><span class="value">4주 비교</span><br>수기 표 지표</div>
+    </div>
+    <p class="small">목표 값은 기준선을 잰 뒤 '아직'으로 정해요.</p>
+  </section>
+
+  <section>
+    <h2><span>7.</span>제외 범위</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>이번 주에 하지 않는 것</caption>
+        <thead>
+          <tr><th scope="col">구분</th><th scope="col">내용</th></tr>
+        </thead>
+        <tbody>
+          <tr><td data-label="구분">투자 판단·신호</td><td data-label="내용">매수·매도·보유 판단, 매매 신호, 수익 보장은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">주문 실행·자동화</td><td data-label="내용">실제 거래소 주문 실행과 트레이딩 자동화는 하지 않아요.</td></tr>
+          <tr><td data-label="구분">초단위 실시간 신호</td><td data-label="내용">초단위 실시간 매매 신호는 하지 않아요.</td></tr>
+          <tr><td data-label="구분">15분봉·다거래소 폴백</td><td data-label="내용">15분봉 실시간 수집과 다거래소 자동 폴백은 하지 않아요. 일봉 하루 한 번, 거래소 한 곳만.</td></tr>
+          <tr><td data-label="구분">의료·심리 치료</td><td data-label="내용">의료·심리 치료와 우울증 진단은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">다른 자산·다중 사용자</td><td data-label="내용">다른 암호화폐·주식 전체, 여러 사용자나 팀 기능은 하지 않아요. 지금은 비트코인만.</td></tr>
+          <tr><td data-label="구분">데이터 공유·광고</td><td data-label="내용">기분 데이터의 외부 공유나 광고 활용은 하지 않아요.</td></tr>
+          <tr><td data-label="구분">웹·동기화</td><td data-label="내용">웹 지원과 두 채널 동기화는 하지 않아요. 휴대폰 한 기기, 한 기기 저장만.</td></tr>
+          <tr><td data-label="구분">큰 변동 알림·자동 분석</td><td data-label="내용">큰 변동 알림과 자동 상관·사용률 계산은 하지 않아요. 고정 알림 1회와 수기 표만.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">이더리움은 추후 확장 계획이지만 확장 시점은 아직이에요.</p>
+  </section>
+
+  <section>
+    <h2>별첨</h2>
+    <p>출처: draft.md</p>
+  </section>
+</main>
+</body>
+</html>
