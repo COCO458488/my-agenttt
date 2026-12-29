@@ -165,6 +165,41 @@
     font-size: 0.95rem;
     color: var(--muted);
   }
+  .tab-nav {
+    display: flex;
+    gap: 4px;
+    margin: 22px 0 28px;
+    padding: 0 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab-btn {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    border-radius: 10px 10px 0 0;
+    position: relative;
+    transition: color .15s, background .15s;
+  }
+  .tab-btn:hover { color: var(--ink); background: rgba(255,255,255,0.03); }
+  .tab-btn[aria-selected="true"] {
+    color: var(--accent);
+    background: rgba(34,197,94,0.07);
+  }
+  .tab-btn[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px 2px 0 0;
+  }
+  .tab-content { scroll-margin-top: 16px; }
   @media (max-width: 720px) {
     body { padding: 14px 10px 40px; font-size: 16px; }
     main { padding: 22px 16px 30px; border-radius: 14px; }
@@ -207,8 +242,14 @@
   <header>
     <p class="eyebrow">현황판</p>
     <h1>웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</h1>
-    <p class="lead">과제 진행 상황을 한 화면에서 보는 현황판이에요. 큰 뼈대는 유지하면서 새 목적(웹 거래소 접속 시간 기반 팝업·접속 시간 시각화)에 맞춰 내용을 바꿨어요. Day 2~Day 4는 완료, Day 5~Day 6은 예정이에요.</p>
+    <p class="lead">과제 진행 상황을 한 화면에서 보는 현황판이에요. 큰 뼈대는 유지하면서 새 목적(웹 거래소 접속 시간 기반 팝업·접속 시간 시각화)에 맞춰 내용을 바꿨어요. Day 2~Day 6은 완료예요.</p>
   </header>
+
+  <nav class="tab-nav" aria-label="현황판 탭">
+    <button class="tab-btn" aria-selected="true" data-target="section-1">전체</button>
+    <button class="tab-btn" data-target="section-3">로드맵</button>
+    <button class="tab-btn" data-target="section-6">일주일 회고</button>
+  </nav>
 
   <section>
     <h2><span class="num">1.</span>과제 한 줄</h2>
@@ -216,7 +257,7 @@
   </section>
 
   <section>
-    <h2><span class="num">2.</span>지금과 목표</h2>
+    <h2 id="section-2"><span class="num">2.</span>지금과 목표</h2>
     <p>지표와 지금 값, 목표 값, 재는 방법, 점수를 한 표로 정리했어요. 목표 값은 일단 가정했고, 기준선 7일 측정 후 확정해요.</p>
     <div class="table-wrap">
       <table>
@@ -266,7 +307,7 @@
   </section>
 
   <section>
-    <h2><span class="num">3.</span>로드맵</h2>
+    <h2 id="section-3"><span class="num">3.</span>로드맵</h2>
     <p>Day 2부터 Day 6까지 목표와 확인할 것, 상태를 정리했어요.</p>
     <div class="table-wrap">
       <table>
@@ -308,7 +349,7 @@
             <th scope="row" data-label="Day">Day 6</th>
             <td data-label="목표">발표</td>
             <td data-label="확인할 것">5개 항목 순서대로 발표했는지. 발표 일정 미정.</td>
-            <td data-label="상태"><span class="badge todo">미정</span></td>
+            <td data-label="상태"><span class="badge done">완료</span></td>
           </tr>
         </tbody>
       </table>
@@ -316,7 +357,7 @@
   </section>
 
   <section>
-    <h2><span class="num">4.</span>막힌 것과 도움이 필요한 것</h2>
+    <h2 id="section-4"><span class="num">4.</span>막힌 것과 도움이 필요한 것</h2>
     <p>topic.html을 근거로 막힌 것과 도움이 필요한 것을 나눠 적었어요.</p>
     <h3>막힌 것</h3>
     <p>없음.</p>
@@ -330,7 +371,7 @@
   </section>
 
   <section>
-    <h2><span class="num">5.</span>결과물 링크</h2>
+    <h2 id="section-5"><span class="num">5.</span>결과물 링크</h2>
     <p>이 폴더에 있는 파일을 상대 경로로 연결했어요.</p>
     <ul class="links">
       <li><a href="index.html">index.html</a> — 이 현황판</li>
@@ -343,6 +384,15 @@
       <li><a href="https://coco458488.github.io/my-agenttt/app/">결과 화면</a> — https://coco458488.github.io/my-agenttt/app/</li>
 
     </ul>
+  </section>
+
+  <section id="section-6" class="tab-content">
+    <h2><span class="num">6.</span>일주일 회고</h2>
+    <p>topic.html의 기본 설계(60·120·180분 계단식 팝업, 하루 기준 누적, 재시작해도 이어서 작동, 중복 방지)를 그대로 구현하는 것이었고, 실제 구현은 큰 틀은 맞았지만 재시작 후 지난 알람이 일괄 재표시(최소 5회 이상 확인), 변경한 임계값·설정값이 재시작 후 유지되지 않음, 최초 접속 후 5~7초 추적 시작 지연(5~6건)이 확인됐다. 채점표(eval/score.html)는 1차 0/10 · 2차 0/10, 미판정 10건으로 아직 채점이 끝나지 않았다.</p>
+    <h3>남은 한계</h3>
+    <p>접속 시간 추적 정확도·팝업 표시 시점 적절성·사용자 설정 변경 편의성의 지금 값이 모두 "아직"이고, 실제 측정값이 없다. topic.html에 적힌 "이미 표시한 임계값은 다시 표시하지 않아요(중복 방지)"와 "같은 날이면 이어서 누적"이 실제 동작과 다르다. 위 문제들의 원인은 모두 모르고, 첫단추(초기 개발 환경·로직)가 원인일 거라고만 느끼고 있다.</p>
+    <h3>2주차에 가져갈 것</h3>
+    <p>시작하기 전에 접속 시간 추적 정확도·팝업 표시 시점 적절성·사용자 설정 변경 편의성의 지금 값부터 다시 재고, 재시작 후 알람 중복·설정 유지 문제부터 원인을 찾아 고친다.</p>
   </section>
 
   <p class="small">목표 값은 가정이며, 기준선 7일 측정 후 확정해요.</p>

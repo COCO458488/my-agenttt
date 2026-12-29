@@ -1,539 +1,463 @@
-// 확장 기본 설정: 허용할 거래소 도메인 (요청: 기본 거래소 도메인 포함 제외 → 그대로 유지)
+// 거래소 사용 시간 기록 - Background Service Worker (MV3)
+
 const DEFAULT_DOMAINS = [
   "bybit.com",
   "binance.com",
   "upbit.com",
   "bithumb.com",
   "korbit.co.kr",
-  "okx.com",
-  "btc-e.com",
-  "poloniex.com"
+  "okx.com"
 ];
 
-// 기본 설정
 const DEFAULT_SETTINGS = {
-  idleTimeout: 60,            // 무활동 판정 시간(초)
-  activeMode: "activity",     // "activity"(활동 필요) | "visibility"(가시성만으로 활성 인정)
+  idleTimeout: 60,
+  activeMode: "activity",
   notifyOnStart: true,
   notifyOnThresholds: true,
-  thresholds: [15, 30, 60, 90, 120], // 분 단위 알림 기준
+  thresholds: [15, 30, 60, 90, 120],
   notifyOnIdle: true,
-  idleNotifyTimeout: 5 * 60,  // 분
+  idleNotifyTimeout: 300,
   notifyOnStop: true,
-  autoExportOnStop: true,     // 세션 종료 시 자동 내보내기
-  autoExportDaily: true       // 매일 자정 자동 내보내기
+  autoExportDaily: false
 };
 
-const NOTIFICATION_TITLE = "거래소 시간 기록";
+// icon.png 파일이 없어도 MV3 알림이 정상 동작하도록 인라인 1x1 파란색 PNG data URL 사용
+const FALLBACK_ICON_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-// 상태
-let domains = DEFAULT_DOMAINS;
+let domains = [...DEFAULT_DOMAINS];
 let settings = { ...DEFAULT_SETTINGS };
 let session = null;
-let today = null;
-let tickTimerId = null;
-let sessionCountToday = 0;
-let notificationPermission = "default";
-const now = Date.now;
 
-// ---------- 포트 연결 처리 ----------
-chrome.runtime.onConnect.addListener((port) => {
-  port.onMessage.addListener((msg) => {
-    // 포트에서 오는 메시지 처리 (필요한 경우)
-    if (msg && msg.type) {
-      // 기존 메시지 처리 로직과 연동 가능
-    }
-  });
-  port.onDisconnect.addListener(() => {
-    // 연결 종료 시 정리
-  });
-});
+function todayKeyKST() {
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  return kst.toISOString().slice(0, 10);
+}
 
-// ---------- 저장/복원 ----------
-function storageKey(k) { return "extsession_" + k; }
+function normalizeThresholds(val) {
+  if (Array.isArray(val)) {
+    return val.map((n) => parseInt(n, 10)).filter((n) => Number.isFinite(n) && n > 0);
+  }
+  if (typeof val === "string") {
+    return val.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0);
+  }
+  return [...DEFAULT_SETTINGS.thresholds];
+}
 
-function saveSession() {
-  if (!session) { chrome.storage.local.set({ session: null }); return; }
-  chrome.storage.local.set({
-    session: {
-      tabId: session.tabId,
-      domain: session.domain,
-      openStart: session.openStart,
-      openAccum: session.openAccum,
-      activeAccum: session.activeAccum,
-      paused: session.paused,
-      hidden: session.hidden,
-      winFocused: session.winFocused,
-      lastActivity: session.lastActivity,
-      lastEventTime: session.lastEventTime,
-      idle: session.idle,
-      _sessions: session._sessions
-    }
+function mergeSettings(raw) {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
+  merged.idleTimeout = Math.max(10, parseInt(merged.idleTimeout, 10) || 60);
+  merged.thresholds = normalizeThresholds(merged.thresholds);
+  if (merged.thresholds.length === 0) merged.thresholds = [...DEFAULT_SETTINGS.thresholds];
+  return merged;
+}
+
+function matchDomain(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return domains.some((d) => host === d || host.endsWith("." + d));
+  } catch (e) {
+    return false;
+  }
+}
+
+function hostnameOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch (e) {
+    return url || "";
+  }
+}
+
+async function getToday() {
+  const dateStr = todayKeyKST();
+  const res = await chrome.storage.local.get({
+    today: { date: dateStr, active: 0, open: 0, sessions: 0 }
   });
+  const t = res.today || { date: dateStr, active: 0, open: 0, sessions: 0 };
+  if (t.date !== dateStr) {
+    const fresh = { date: dateStr, active: 0, open: 0, sessions: 0 };
+    await chrome.storage.local.set({ today: fresh });
+    return fresh;
+  }
+  return t;
+}
+
+async function saveSession() {
+  await chrome.storage.local.set({ session: session || null });
 }
 
 async function saveToday() {
   if (!session) return;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const t = await chrome.storage.local.get({ today: { date: todayStr, active: 0, open: 0, sessions: 0 } });
+  const dateStr = todayKeyKST();
+  const t = await getToday();
   await chrome.storage.local.set({
     today: {
-      date: todayStr,
-      active: session.activeAccum || 0,
-      open: session.openAccum || 0,
-      sessions: t.today.sessions || 0
+      date: dateStr,
+      active: Math.max(0, session.activeAccum || 0),
+      open: Math.max(0, session.openAccum || 0),
+      sessions: t.sessions || session._sessions || 0
     }
   });
 }
 
-async function getToday() {
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const t = await chrome.storage.local.get({ today: { date: todayStr, active: 0, open: 0, sessions: 0 } });
-  if (t.today.date !== todayStr) {
-    await chrome.storage.local.set({ today: { date: todayStr, active: 0, open: 0, sessions: 0 } });
-    return { date: todayStr, active: 0, open: 0, sessions: 0 };
+function showNotification(title, message) {
+  if (!chrome.notifications || !chrome.notifications.create) return;
+  chrome.notifications.getPermissionLevel((level) => {
+    if (level !== "granted") return;
+    chrome.notifications.create(
+      "ext_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      {
+        type: "basic",
+        iconUrl: FALLBACK_ICON_DATA_URL,
+        title: title,
+        message: message,
+        priority: 2
+      },
+      () => {
+        // runtime.lastError 무시 (콘솔 경고 방지)
+        void chrome.runtime.lastError;
+      }
+    );
+  });
+}
+
+const THRESHOLD_MESSAGES = {
+  15: { title: "잠깐 둘러보기", message: "벌써 15분이나 살펴보셨네요! 차트 흐름이 느껴지실 거예요." },
+  30: { title: "흐름을 타는 중", message: "30분째 지켜보고 계시군요. 슬슬 패턴이 보일 시점이에요." },
+  60: { title: "1시간째 집중!", message: "벌써 1시간이나 살피고 계시다니, 집중력이 대단하세요! 잠깐 목 좀 풀어볼까요?" },
+  90: { title: "이제 살짝 쉬어볼까요?", message: "90분째 보고 계시는군요. 눈도 좀 쉬게 하고 어깨도 돌려주세요." },
+  120: { title: "2시간! 이젠 움직여야죠", message: "2시간이나 지켜보셨어요! 잠깐 일어나서 물 한 잔 마시고 몸 좀 풀어주세요." }
+};
+
+function checkThresholds() {
+  if (!session || !settings.notifyOnThresholds) return;
+  const activeMin = (session.activeAccum || 0) / 60000;
+  if (!session._notifiedThresholds) session._notifiedThresholds = {};
+  for (const th of settings.thresholds) {
+    if (activeMin >= th && !session._notifiedThresholds[th]) {
+      session._notifiedThresholds[th] = true;
+      const msg = THRESHOLD_MESSAGES[th] || { title: "거래소 시간 알림", message: `오늘 활성 시간 ${th}분에 도달했어요.` };
+      showNotification(msg.title, msg.message);
+    }
   }
-  return t.today;
+}
+
+function ensureTickAlarm() {
+  chrome.alarms.create("extsession_tick", { periodInMinutes: 0.5 });
+}
+
+function stopTickAlarm() {
+  chrome.alarms.clear("extsession_tick");
+}
+
+function getNextMidnightMs() {
+  const now = new Date();
+  const next = new Date(now);
+  next.setDate(next.getDate() + 1);
+  next.setHours(0, 0, 0, 0);
+  return next.getTime();
+}
+
+function scheduleMidnightExport() {
+  chrome.alarms.create("extsession_midnight", { when: getNextMidnightMs() });
 }
 
 async function restoreSession() {
-  const { s, t } = await chrome.storage.local.get({ session: null, today: null });
+  const res = await chrome.storage.local.get({ session: null, today: null, settings: DEFAULT_SETTINGS, domains: DEFAULT_DOMAINS });
+  settings = mergeSettings(res.settings);
+  domains = Array.isArray(res.domains) && res.domains.length > 0 ? res.domains : [...DEFAULT_DOMAINS];
+  const s = res.session;
   if (s && s.tabId) {
     try {
       const tab = await chrome.tabs.get(s.tabId);
-      if (tab && tab.url && !tab.closed && matchDomain(tab.url)) {
+      if (tab && tab.url && matchDomain(tab.url)) {
         session = s;
-        sessionCountToday = s._sessions || 0;
-        today = t && t.today.date === new Date().toISOString().slice(0, 10) ? t.today : await getToday();
-        startTick();
-        if (settings.notifyOnStart) showNotification("기록 재개", `거래소 "${session.domain}" 기록을 재개했어요.`);
-      } else {
-        await chrome.storage.local.set({ session: null });
+        session.lastEventTime = Date.now();
+        ensureTickAlarm();
+        return;
       }
     } catch (e) {
-      await chrome.storage.local.set({ session: null });
+      // 탭이 이미 닫힘
     }
-  } else {
-    today = await getToday();
+    session = null;
+    await saveSession();
   }
 }
 
-// ---------- 도메인 ----------
-function matchDomain(url) {
-  try {
-    const u = new URL(url);
-    const host = u.hostname.toLowerCase();
-    return domains.some(d => host === d || host.endsWith("." + d));
-  } catch (e) { return false; }
-}
+async function startSession(tabId, url) {
+  if (!url || !matchDomain(url)) return;
+  if (session && session.tabId === tabId) return;
+  const nowMs = Date.now();
+  const t = await getToday();
+  const newSessions = (t.sessions || 0) + 1;
 
-// ---------- 틱 ----------
-function startTick() {
-  if (tickTimerId) return;
-  tickTimerId = chrome.alarms.create("extsession_tick", { periodInMinutes: 0.25 });
-}
-function stopTick() {
-  if (tickTimerId) {
-    chrome.alarms.clear(tickTimerId);
-    tickTimerId = null;
-  }
-}
-
-chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name !== "extsession_tick") return;
-  const nowMs = now();
-  if (session && !session.paused) {
-    const e = nowMs - session.lastEventTime;
-    if (e > 0) session.openAccum += e;
-    session.lastEventTime = nowMs;
-    // 유휴 판정: 설정에 따라 active 판정
-    const idleMs = settings.idleTimeout * 1000;
-    if (settings.activeMode === "activity") {
-      // 활동 필요: 마지막 활동 후 idleMs 지나면 유휴
-      if (session.visible && session.lastActivityMs && (nowMs - session.lastActivityMs) > idleMs) {
-        session.idle = true;
-      }
-    } else {
-      // visibility 모드: 가시성만 있으면 활성(활동은 보조), 유휴는 가시성+무활동?
-      // 가시성만 있으면 활성 유지, 다만 무활동 오래 가면 알림용 idle 플래그
-      if (session.visible && session.lastActivityMs && (nowMs - session.lastActivityMs) > idleMs) {
-        session.idle = true;
-      }
-      if (!session.visible) session.idle = true;
-    }
-    saveToday();
-    // 임계치 알림
-    if (settings.notifyOnThresholds) {
-      const activeMin = (session.activeAccum / 60000);
-      for (const th of settings.thresholds) {
-        if (activeMin >= th && !session._notifiedThresholds) session._notifiedThresholds = {};
-        if (activeMin >= th && !session._notifiedThresholds[th]) {
-          session._notifiedThresholds[th] = true;
-          showNotification("기록 알림", `오늘 활성 시간 ${Math.round(activeMin)}분에 도달했어요.`);
-        }
-      }
-    }
-  } else {
-    stopTick();
-  }
-  saveToday();
-});
-
-// ---------- 세션 ----------
-async function startSession(tabId, domain, incrementSessions = true) {
-  if (session) return;
-  const m = matchDomain(domain);
-  if (!m) return;
-  if (incrementSessions) {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const t = await chrome.storage.local.get({ today: { date: todayStr, active: 0, open: 0, sessions: 0 } });
-    sessionCountToday = (t.today.sessions || 0) + 1;
-  }
   session = {
-    tabId, domain: domain, openStart: now(), openAccum: 0,
-    activeAccum: 0, lastActivity: now(), lastEventTime: now(),
-    visible: false, hidden: false, winFocused: true, paused: false, idle: false,
-    _sessions: sessionCountToday
+    tabId,
+    domain: hostnameOf(url),
+    url,
+    openStart: nowMs,
+    openAccum: t.open || 0,
+    activeAccum: t.active || 0,
+    lastActivityMs: nowMs,
+    lastEventTime: nowMs,
+    visible: true,
+    winFocused: true,
+    paused: false,
+    idle: false,
+    _sessions: newSessions,
+    _notifiedThresholds: {}
   };
-  saveSession();
-  saveToday();
-  if (settings.notifyOnStart) showNotification("기록 시작", `거래소 "${domain}"에서 기록을 시작했어요.`);
+
+  await chrome.storage.local.set({
+    today: { date: t.date, active: t.active || 0, open: t.open || 0, sessions: newSessions }
+  });
+  await saveSession();
+  ensureTickAlarm();
+
+  if (settings.notifyOnStart) {
+    showNotification("커넥티드!", `${session.domain} 접속하셨네요! 시간 기록 시작할게요.`);
+  }
 }
 
-function pauseSession() {
+async function pauseSession() {
   if (!session) return;
+  await advanceTime();
   session.paused = true;
-  saveSession();
-  saveToday();
-  showNotification("기록 일시정지", `거래소 "${session.domain}" 기록을 잠시 멈췄어요.`);
+  await saveSession();
+  await saveToday();
+  showNotification("잠시 쉬어가시나요?", `${session.domain} 기록 잠시 멈췄어요.`);
 }
 
-function resumeSession() {
+async function resumeSession() {
   if (!session) return;
   session.paused = false;
-  session.lastEventTime = now();
-  saveSession();
-  saveToday();
-  showNotification("기록 재개", `거래소 "${session.domain}" 기록을 다시 시작했어요.`);
+  session.lastEventTime = Date.now();
+  session.lastActivityMs = Date.now();
+  await saveSession();
+  ensureTickAlarm();
+  showNotification("다시 돌아오셨군요!", `${session.domain} 기록 재개할게요.`);
 }
 
-function stopSession() {
-  if (!session) return;
-  const a = session.activeAccum;
-  const data = session._sessions ? {
-    date: new Date().toISOString().slice(0, 10),
-    session: {
-      tabId: session.tabId,
-      domain: session.domain,
-      openStart: new Date(session.openStart).toISOString(),
-      openAccum: session.openAccum,
-      activeAccum: session.activeAccum,
-      paused: session.paused,
-      hidden: session.hidden,
-      winFocused: session.winFocused,
-      lastActivity: session.lastActivity ? new Date(session.lastActivity).toISOString() : null,
-      lastEventTime: new Date(session.lastEventTime).toISOString(),
-      idle: session.idle,
-      sessions: session._sessions || 0
-    },
-    today: null,
-    settings
-  } : null;
-  session = null;
-  saveSession();
-  saveToday();
-  if (settings.autoExportOnStop && data) {
-    exportAndDownload(data);
-  }
-  if (settings.notifyOnStop && a > 0) {
-    showNotification("기록 종료", `오늘 활성 시간 ${Math.round(a/60000)}분을 기록했어요.`);
-  }
-}
-
-// ---------- 알림 ----------
-async function requestNotificationPermission() {
-  if (notificationPermission !== "default") return notificationPermission;
-  if (!chrome.notifications || !chrome.notifications.requestPermission) {
-    notificationPermission = "denied";
-    return notificationPermission;
-  }
-  try {
-    const perm = await chrome.notifications.requestPermission();
-    notificationPermission = perm;
-    return perm;
-  } catch (e) {
-    notificationPermission = "denied";
-    return notificationPermission;
-  }
-}
-
-function showNotification(title, message, icon) {
-  if (notificationPermission !== "granted") return;
-  if (!chrome.notifications || !chrome.notifications.create) return;
-  chrome.notifications.create({
-    type: "basic",
-    iconUrl: icon || chrome.runtime.getURL("icon.png") || "",
-    title: title,
-    message: message,
-    priority: 2
-  });
-}
-
-// ---------- 자동 시작 ----------
-async function autoStartIfPossible() {
-  if (session) return;
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (activeTab && activeTab.url && matchDomain(activeTab.url)) {
-    await startSession(activeTab.id, activeTab.url);
-  }
-}
-
-// ---------- 내보내기 ----------
-async function exportToday() {
-  if (!session) return null;
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const t = await chrome.storage.local.get({ today: { date: todayStr, active: 0, open: 0, sessions: 0 } });
-  return {
-    date: todayStr,
-    session: {
-      tabId: session.tabId,
-      domain: session.domain,
-      openStart: new Date(session.openStart).toISOString(),
-      openAccum: session.openAccum,
-      activeAccum: session.activeAccum,
-      paused: session.paused,
-      hidden: session.hidden,
-      winFocused: session.winFocused,
-      lastActivity: session.lastActivity ? new Date(session.lastActivity).toISOString() : null,
-      lastEventTime: new Date(session.lastEventTime).toISOString(),
-      idle: session.idle,
-      sessions: session._sessions || 0
-    },
-    today: {
-      date: t.today.date,
-      active: t.today.active,
-      open: t.today.open,
-      sessions: t.today.sessions
-    },
-    settings
-  };
-}
-
-async function exportAndDownload(data) {
+async function exportDataObject(data) {
   if (!data) return;
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = self.URL.createObjectURL(blob);
-  const filename = `거래소_시간기록_${data.date}.json`;
   try {
+    const jsonStr = JSON.stringify(data, null, 2);
+    const dataUrl = "data:application/json;charset=utf-8," + encodeURIComponent(jsonStr);
     await chrome.downloads.download({
-      url: url,
-      filename: filename,
+      url: dataUrl,
+      filename: `거래소_시간기록_${data.date}.json`,
       saveAs: false
     });
   } catch (e) {
-    // 다운로드 실패 시 조용히 넘김
+    // 다운로드 실패 무시
   }
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// ---------- 매일 자정 자동 내보내기 ----------
-let midnightAlarmId = null;
+async function stopSession() {
+  if (!session) return;
+  await advanceTime();
+  const a = session.activeAccum || 0;
+  const domainName = session.domain;
+  const t = await getToday();
+  const exportObj = {
+    date: t.date,
+    domain: domainName,
+    activeMs: session.activeAccum,
+    openMs: session.openAccum,
+    sessions: t.sessions,
+    settings
+  };
 
-function getNextMidnight() {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setDate(midnight.getDate() + 1);
-  midnight.setHours(0, 0, 0, 0);
-  return midnight.getTime();
+  session = null;
+  stopTickAlarm();
+  await saveSession();
+  await chrome.storage.local.set({ today: { ...t, active: exportObj.activeMs, open: exportObj.openMs } });
+
+  if (settings.notifyOnStop) {
+    showNotification("수고하셨어요!", `오늘 총 ${Math.round(a / 60000)}분 기록하셨어요. 수고하셨어요!`);
+  }
 }
 
-async function scheduleMidnightExport() {
-  if (midnightAlarmId) {
-    chrome.alarms.clear(midnightAlarmId);
-  }
-  const next = getNextMidnight();
-  midnightAlarmId = chrome.alarms.create("extsession_midnight", { when: next });
-}
-
-async function onMidnightExport() {
-  // 전날 기록 내보내기
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const t = await chrome.storage.local.get({ today: { date: "", active: 0, open: 0, sessions: 0 } });
-  if (t.today && (t.today.active > 0 || t.today.open > 0 || t.today.sessions > 0)) {
-    const data = {
-      date: t.today.date,
-      session: null,
-      today: {
-        date: t.today.date,
-        active: t.today.active,
-        open: t.today.open,
-        sessions: t.today.sessions
-      },
-      settings
-    };
-    await exportAndDownload(data);
-  }
-  // 오늘 기록 초기화 및 세션 카운트 리셋
-  const newToday = await getToday();
-  today = newToday;
-  sessionCountToday = 0;
-  if (session) {
-    session._sessions = 0;
-  }
-  await chrome.storage.local.set({ today: newToday });
-  // 다음 자정 예약
-  scheduleMidnightExport();
-}
-
-// ---------- 탭/창 변화 ----------
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (!tab || !tab.url) return;
-  const m = matchDomain(tab.url);
-  if (m && !session) {
-    const active = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (active[0] && active[0].id === tabId) {
-      const win = await chrome.windows.getCurrent();
-      if (win.focused) {
-        await startSession(tabId, tab.url);
-        chrome.tabs.sendMessage(tabId, { type: "askVis" });
-      }
+async function advanceTime() {
+  if (!session || session.paused) return;
+  const nowMs = Date.now();
+  const dt = nowMs - (session.lastEventTime || nowMs);
+  if (dt > 0 && dt < 10 * 60 * 1000) {
+    session.openAccum = (session.openAccum || 0) + dt;
+    const idleMs = settings.idleTimeout * 1000;
+    const isActiveByMode =
+      settings.activeMode === "visibility"
+        ? session.visible
+        : session.visible && nowMs - (session.lastActivityMs || 0) <= idleMs;
+    if (isActiveByMode && !session.idle) {
+      session.activeAccum = (session.activeAccum || 0) + dt;
+    } else if (!isActiveByMode) {
+      session.idle = true;
     }
   }
-  if (session && session.tabId === tabId) {
-    if (!m) {
-      stopSession();
-    } else {
-      session.domain = tab.url;
-    }
-  }
-});
+  session.lastEventTime = nowMs;
+  checkThresholds();
+}
 
-chrome.tabs.onActivated.addListener(async (act) => {
-  if (session) {
-    const win = await chrome.windows.getCurrent();
-    session.winFocused = !!(win && win.tabs && win.tabs.some(t => t.id === session.tabId) && win.focused);
-    return;
-  }
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function autoStartIfPossible() {
+  if (session) return;
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  const activeTab = tabs && tabs[0];
   if (activeTab && activeTab.url && matchDomain(activeTab.url)) {
     await startSession(activeTab.id, activeTab.url);
   }
-});
-
-chrome.windows.onFocusChanged.addListener(async (windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    if (session) session.winFocused = false;
-    return;
-  }
-  if (session) {
-    const w = await chrome.windows.get(windowId, { populate: true });
-    session.winFocused = !!(w && w.tabs && w.tabs.some(t => t.id === session.tabId) && w.focused);
-  }
-});
-
-// 콘텐츠에게 설정 전달 (콘텐츠가 storage에서 읽지만, 갱신 시 알림)
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || !msg.type) return;
-  if (msg.type === "start") {
-    startSession(msg.tabId, msg.domain);
-    sendResponse({ ok: true });
-  } else if (msg.type === "pause") {
-    pauseSession();
-    sendResponse({ ok: true });
-  } else if (msg.type === "resume") {
-    resumeSession();
-    sendResponse({ ok: true });
-  } else if (msg.type === "stop") {
-    stopSession();
-    sendResponse({ ok: true });
-  } else if (msg.type === "vis") {
-    if (session) session.visible = msg.visible;
-  } else if (msg.type === "activity") {
-    if (session && !session.paused) {
-      const nowMs = now();
-      const ts = msg.ts || nowMs;
-      const delta = ts - session.lastActivityMs;
-      if (delta > 0 && session.lastActivityMs) session.activeAccum += delta;
-      session.lastActivityMs = ts;
-      session.lastEventTime = nowMs;
-      session.idle = false;
-      saveToday();
-      // 임계치 알림
-      if (settings.notifyOnThresholds) {
-        const activeMin = (session.activeAccum / 60000);
-        for (const th of settings.thresholds) {
-          if (activeMin >= th && !session._notifiedThresholds) session._notifiedThresholds = {};
-          if (activeMin >= th && !session._notifiedThresholds[th]) {
-            session._notifiedThresholds[th] = true;
-            showNotification("기록 알림", `오늘 활성 시간 ${Math.round(activeMin)}분에 도달했어요.`);
-          }
-        }
-      }
-    }
-  } else if (msg.type === "idle") {
-    if (session) {
-      session.lastActivityMs = 0;
-      session.idle = true;
-      saveToday();
-      if (settings.notifyOnIdle) {
-        const idleMin = Math.round((Date.now() - session.lastActivityMs) / 60000);
-        if (idleMin >= settings.idleNotifyTimeout / 60) {
-          showNotification("기록 알림", `활동이 ${Math.round(idleMin)}분째 없어요.`);
-        }
-      }
-    }
-  } else if (msg.type === "getSettings") {
-    sendResponse({ settings });
-  } else if (msg.type === "exportToday") {
-    exportToday().then(d => sendResponse({ ok: true, data: d }));
-    return true; // 비동기 응답
-  } else if (msg.type === "requestNotificationPermission") {
-    requestNotificationPermission().then(p => sendResponse({ ok: true, permission: p }));
-    return true;
-  } else if (msg.type === "autoStart") {
-    autoStartIfPossible().then(() => sendResponse({ ok: true }));
-    return true;
-  }
-});
-
-// 서비스 워커 시작 시 복원
-async function onServiceWorkerStart() {
-  // 설정 불러오기
-  const s = await chrome.storage.local.get({ settings: DEFAULT_SETTINGS });
-  settings = s.settings || DEFAULT_SETTINGS;
-  await restoreSession();
-  // 오늘이 없거나 세션이 없으면 오늘 기록 가져오기
-  if (!today) today = await getToday();
-  // 자동 시작 시도
-  await autoStartIfPossible();
-  // 매일 자정 자동 내보내기 예약 (설정 켜져 있으면)
-  if (settings.autoExportDaily) {
-    scheduleMidnightExport();
-  }
 }
 
-// 서비스 워커 시작·이벤트에서 복원
-onServiceWorkerStart();
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.set({ domains: DEFAULT_DOMAINS });
-  await restoreSession();
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "extsession_tick") {
+    await restoreSession();
+    if (!session || session.paused) {
+      stopTickAlarm();
+      return;
+    }
+    await advanceTime();
+    await saveSession();
+    await saveToday();
+  } else if (alarm.name === "extsession_midnight") {
+    const t = await getToday();
+    if (settings.autoExportDaily && (t.active > 0 || t.open > 0)) {
+      await exportDataObject({ date: t.date, today: t, settings });
+    }
+    if (settings.autoExportDaily) scheduleMidnightExport();
+  }
 });
 
-// 설정 변경 시 배경에도 반영
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (!tab || !tab.url) return;
+  if (matchDomain(tab.url) && !session) {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tabs[0] && tabs[0].id === tabId) {
+      await startSession(tabId, tab.url);
+    }
+  } else if (session && session.tabId === tabId) {
+    if (!matchDomain(tab.url)) {
+      await stopSession();
+    } else {
+      session.domain = hostnameOf(tab.url);
+      session.url = tab.url;
+      await saveSession();
+    }
+  }
+});
+
+chrome.tabs.onActivated.addListener(async () => {
+  if (!session) {
+    await autoStartIfPossible();
+    return;
+  }
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  const activeTab = tabs && tabs[0];
+  if (activeTab) {
+    session.visible = activeTab.id === session.tabId;
+    await saveSession();
+  }
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || !msg.type) return;
+
+  (async () => {
+    if (!session) await restoreSession();
+
+    if (msg.type === "start") {
+      await autoStartIfPossible();
+      sendResponse({ ok: true, started: !!session });
+    } else if (msg.type === "pause") {
+      await pauseSession();
+      sendResponse({ ok: true });
+    } else if (msg.type === "resume") {
+      await resumeSession();
+      sendResponse({ ok: true });
+    } else if (msg.type === "stop") {
+      await stopSession();
+      sendResponse({ ok: true });
+    } else if (msg.type === "activity") {
+      if (session && !session.paused) {
+        const nowMs = Date.now();
+        session.visible = true;
+        session.idle = false;
+        const prev = session.lastActivityMs || nowMs;
+        const delta = nowMs - prev;
+        if (delta > 0 && delta < 10000) {
+          session.activeAccum = (session.activeAccum || 0) + delta;
+          session.openAccum = (session.openAccum || 0) + delta;
+        }
+        session.lastActivityMs = nowMs;
+        session.lastEventTime = nowMs;
+        checkThresholds();
+        await saveSession();
+        await saveToday();
+      }
+      sendResponse({ ok: true });
+    } else if (msg.type === "idle") {
+      if (session) {
+        session.idle = true;
+        await saveSession();
+      }
+      sendResponse({ ok: true });
+    } else if (msg.type === "autoStart") {
+      await autoStartIfPossible();
+      sendResponse({ ok: true, hasSession: !!session });
+    } else if (msg.type === "exportToday") {
+      await advanceTime();
+      const t = await getToday();
+      sendResponse({
+        ok: true,
+        data: {
+          date: t.date,
+          domain: session ? session.domain : null,
+          activeMs: session ? session.activeAccum : t.active,
+          openMs: session ? session.openAccum : t.open,
+          sessions: t.sessions,
+          settings
+        }
+      });
+    } else if (msg.type === "testNotification") {
+      showNotification("거래소 시간 기록 (테스트)", "팝업 알림이 정상적으로 작동해요!");
+      sendResponse({ ok: true });
+    } else if (msg.type === "getNotificationLevel") {
+      if (chrome.notifications && chrome.notifications.getPermissionLevel) {
+        chrome.notifications.getPermissionLevel((level) => {
+          sendResponse({ ok: true, permission: level || "granted" });
+        });
+      } else {
+        sendResponse({ ok: true, permission: "denied" });
+      }
+    } else {
+      sendResponse({ ok: false });
+    }
+  })();
+
+  return true;
+});
+
 chrome.storage.onChanged.addListener((changes, namespace) => {
   if (namespace === "local") {
     if (changes.settings) {
-      settings = changes.settings.newValue || DEFAULT_SETTINGS;
-      // 매일 자정 자동 내보내기 설정이 켜지면 예약, 꺼지면 취소
-      if (settings.autoExportDaily && !midnightAlarmId) {
-        scheduleMidnightExport();
-      } else if (!settings.autoExportDaily && midnightAlarmId) {
-        chrome.alarms.clear(midnightAlarmId);
-        midnightAlarmId = null;
-      }
+      settings = mergeSettings(changes.settings.newValue);
+      if (settings.autoExportDaily) scheduleMidnightExport();
+      else chrome.alarms.clear("extsession_midnight");
     }
     if (changes.domains) {
-      domains = changes.domains.newValue || DEFAULT_DOMAINS;
+      domains = Array.isArray(changes.domains.newValue) ? changes.domains.newValue : [...DEFAULT_DOMAINS];
     }
   }
+});
+
+chrome.runtime.onInstalled.addListener(async () => {
+  const cur = await chrome.storage.local.get({ domains: null, settings: null });
+  if (!cur.domains) await chrome.storage.local.set({ domains: DEFAULT_DOMAINS });
+  if (!cur.settings) await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
+  await restoreSession();
+});
+
+restoreSession().then(() => {
+  if (settings.autoExportDaily) scheduleMidnightExport();
+  autoStartIfPossible();
 });

@@ -1,206 +1,203 @@
-// 팝업 스크립트
+// 거래소 사용 시간 기록 - Popup Script
+
 document.addEventListener("DOMContentLoaded", () => {
-  let settings;
-  let notificationPermission = "default";
   const app = document.getElementById("app");
   const idleTimeoutEl = document.getElementById("idleTimeout");
   const activeModeEl = document.getElementById("activeMode");
   const thresholdsEl = document.getElementById("thresholds");
-  const autoExportOnStopEl = document.getElementById("autoExportOnStop");
   const autoExportDailyEl = document.getElementById("autoExportDaily");
   const saveSettingsBtn = document.getElementById("saveSettings");
   const resetSettingsBtn = document.getElementById("resetSettings");
-  const exportBtn = document.getElementById("exportBtn");
-  const notifyBtn = document.getElementById("notifyBtn");
-  const notifyStatusEl = document.getElementById("notifyStatus");
+  const saveNoteEl = document.getElementById("saveNote");
 
   const DEFAULT_SETTINGS = {
     idleTimeout: 60,
     activeMode: "activity",
-    thresholds: "15,30,60,90,120",
-    autoExportOnStop: true,
-    autoExportDaily: true
+    notifyOnStart: true,
+    notifyOnThresholds: true,
+    thresholds: [15, 30, 60, 90, 120],
+    notifyOnIdle: true,
+    idleNotifyTimeout: 300,
+    notifyOnStop: true,
+    autoExportDaily: false
   };
 
-  // 초기 설정 값 채우기
-  chrome.storage.local.get({ settings: DEFAULT_SETTINGS }, s => {
-    settings = s.settings || DEFAULT_SETTINGS;
-    if (idleTimeoutEl) idleTimeoutEl.value = settings.idleTimeout;
-    if (activeModeEl) activeModeEl.value = settings.activeMode;
-    if (thresholdsEl) thresholdsEl.value = Array.isArray(settings.thresholds) ? settings.thresholds.join(",") : settings.thresholds;
-    if (autoExportOnStopEl) autoExportOnStopEl.checked = settings.autoExportOnStop;
-    if (autoExportDailyEl) autoExportDailyEl.checked = settings.autoExportDaily;
-  });
+  let currentSettings = { ...DEFAULT_SETTINGS };
+  let permLevel = "granted";
 
-  function getToday() {
-    return new Promise((resolve) => {
-      chrome.storage.local.get({ today: { date: "", active: 0, open: 0, sessions: 0 } }, r => {
-        resolve(r.today || { date: "", active: 0, open: 0, sessions: 0 });
-      });
-    });
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const mm = String(m).padStart(2, "0");
+    const ss = String(s).padStart(2, "0");
+    return h > 0 ? `${h}시간 ${mm}분 ${ss}초` : `${m}분 ${ss}초`;
   }
 
-  function getSession() {
-    return new Promise((resolve) => {
-      chrome.storage.local.get({ session: null }, r => resolve(r.session || null));
-    });
+  function applySettingsToForm(s) {
+    if (idleTimeoutEl) idleTimeoutEl.value = s.idleTimeout ?? 60;
+    if (activeModeEl) activeModeEl.value = s.activeMode || "activity";
+    if (thresholdsEl) {
+      thresholdsEl.value = Array.isArray(s.thresholds) ? s.thresholds.join(",") : String(s.thresholds || "15,30,60,90,120");
+    }
+    if (autoExportDailyEl) autoExportDailyEl.checked = !!s.autoExportDaily;
+  }
+
+  function getSuggestion(activeMin, session) {
+    if (!session) return "거래소 탭을 열거나 [기록 시작]을 눌러 보세요.";
+    if (session.paused) return "일시정지 중이에요. 다시 보려면 [재개]를 눌러 주세요.";
+    if (activeMin < 15) return "가볍게 확인 중이에요.";
+    if (activeMin < 30) return "적당히 보고 있어요.";
+    if (activeMin < 60) return "적지 않게 보고 있어요. 잠깐 쉬어 볼까요?";
+    if (activeMin < 120) return "꽤 오래 보고 있어요. 잠깐 멈추고 정리해 보세요.";
+    return "장시간 접속 중이에요! 차트에서 한 발 물러나 쉬어 가세요.";
+  }
+
+  function sendMsg(msg, cb) {
+    try {
+      chrome.runtime.sendMessage(msg, (res) => {
+        void chrome.runtime.lastError;
+        if (cb) cb(res);
+      });
+    } catch (e) {
+      if (cb) cb(null);
+    }
   }
 
   function render() {
-    app.innerHTML = "";
-    const now = new Date();
-    const h = now.getHours(),
-      m = now.getMinutes();
+    chrome.storage.local.get(
+      { session: null, today: { date: "", active: 0, open: 0, sessions: 0 } },
+      (res) => {
+        const session = res.session || null;
+        const today = res.today || { date: "", active: 0, open: 0, sessions: 0 };
+        const nowActiveMs = session ? (session.activeAccum || 0) : 0;
+        const todayActiveMs = today.active || 0;
+        const openMs = session ? session.openAccum || 0 : today.open || 0;
+        const activeMin = nowActiveMs / 60000;
 
-    Promise.all([getSession(), getToday()]).then(([session, today]) => {
-      const statusEl = document.createElement("div");
-      statusEl.className = "status";
+        const badgeClass = session ? (session.paused ? "pause" : "run") : "wait";
+        const badgeText = session ? (session.paused ? "일시정지" : "기록 중") : "대기 중";
+        const domainText = session ? `대상: ${session.domain}` : "대상: Bybit · Binance · Upbit · Bithumb · Korbit · OKX";
 
-      if (session) {
-        if (session.paused) {
-          statusEl.className = "status pause";
-          statusEl.textContent = `일시정지 중 · 오늘 활성 ${Math.round(today.active/60000)}분`;
+        const permClass = permLevel === "granted" ? "perm-yes" : "perm-no";
+        const permLabel = permLevel === "granted" ? "허용됨" : `차단됨 (${permLevel})`;
+
+        app.innerHTML = `
+          <div class="header">
+            <h1>거래소 시간 기록</h1>
+            <span class="badge ${badgeClass}">${badgeText}</span>
+          </div>
+          <div class="domain">${domainText}</div>
+          <div class="today">
+            <div class="time-display">
+              <span>오늘 총 활성시간</span>
+              <span class="time-value">${formatDuration(todayActiveMs)}</span>
+            </div>
+          </div>
+          <div class="suggestion">${getSuggestion(activeMin, session)}</div>
+          <div class="perm-line">알림 권한: <span class="${permClass}">${permLabel}</span></div>
+          <div class="btn-row" id="actionBtns"></div>
+        `;
+
+        const btns = document.getElementById("actionBtns");
+
+        if (!session) {
+          const startBtn = document.createElement("button");
+          startBtn.textContent = "기록 시작";
+          startBtn.onclick = () => sendMsg({ type: "start" }, render);
+          btns.appendChild(startBtn);
         } else {
-          statusEl.className = "status run";
-          const activeHours = (today.active / 3600000).toFixed(2);
-          const activeSec = Math.floor(today.active / 1000);
-          const openHours = (today.open / 3600000).toFixed(2);
-          const openSec = Math.floor(today.open / 1000);
-          statusEl.innerHTML = `기록 중 · 오늘 활성 <span class="hours">${activeHours}시간</span> <span class="sec">${activeSec}초</span> · 열어 둔 <span class="hours">${openHours}시간</span> <span class="sec">${openSec}초</span>`;
-        }
-      } else {
-        statusEl.className = "status wait";
-        statusEl.textContent = "거래소 탭을 열면 자동으로 기록해요";
-      }
-      app.appendChild(statusEl);
+          const toggleBtn = document.createElement("button");
+          toggleBtn.className = "secondary";
+          if (!session.paused) {
+            toggleBtn.textContent = "일시정지";
+            toggleBtn.onclick = () => sendMsg({ type: "pause" }, render);
+          } else {
+            toggleBtn.textContent = "재개";
+            toggleBtn.onclick = () => sendMsg({ type: "resume" }, render);
+          }
+          btns.appendChild(toggleBtn);
 
-      // 알림 권한 상태
-      if (notifyStatusEl) {
-        notifyStatusEl.textContent = notificationPermission;
-        notifyStatusEl.className = notificationPermission === "granted" ? "perm-yes" : "perm-no";
-      }
-
-      const btns = document.createElement("div");
-      btns.className = "btn-row";
-
-      if (session) {
-        if (!session.paused) {
-          const pauseBtn = document.createElement("button");
-          pauseBtn.textContent = "일시정지";
-          pauseBtn.className = "secondary";
-          pauseBtn.onclick = () => {
-            chrome.runtime.sendMessage({ type: "pause" }, () => render());
-          };
-          btns.appendChild(pauseBtn);
-        } else {
-          const resumeBtn = document.createElement("button");
-          resumeBtn.textContent = "재개";
-          resumeBtn.className = "secondary";
-          resumeBtn.onclick = () => {
-            chrome.runtime.sendMessage({ type: "resume" }, () => render());
-          };
-          btns.appendChild(resumeBtn);
+          const stopBtn = document.createElement("button");
+          stopBtn.className = "danger";
+          stopBtn.textContent = "종료";
+          stopBtn.onclick = () => sendMsg({ type: "stop" }, render);
+          btns.appendChild(stopBtn);
         }
 
-        const stopBtn = document.createElement("button");
-        stopBtn.textContent = "종료";
-        stopBtn.className = "danger";
-        stopBtn.onclick = () => {
-          chrome.runtime.sendMessage({ type: "stop" }, () => render());
-        };
-        btns.appendChild(stopBtn);
+        const testBtn = document.createElement("button");
+        testBtn.className = "secondary";
+        testBtn.textContent = "알림 테스트";
+        testBtn.onclick = () => sendMsg({ type: "testNotification" });
+        btns.appendChild(testBtn);
 
         const exportBtn = document.createElement("button");
-        exportBtn.textContent = "오늘 기록 내보내기";
         exportBtn.className = "secondary";
+        exportBtn.textContent = "기록 내보내기";
         exportBtn.onclick = () => {
-          chrome.runtime.sendMessage({ type: "exportToday" }, (res) => {
-            if (res && res.ok && res.data) {
-              const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: "application/json" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `거래소_시간기록_${res.data.date}.json`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }
+          sendMsg({ type: "exportToday" }, (r) => {
+            if (!r || !r.ok || !r.data) return;
+            const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `거래소_시간기록_${r.data.date || "today"}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
           });
         };
         btns.appendChild(exportBtn);
       }
-
-      const notifyBtn = document.createElement("button");
-      notifyBtn.textContent = notificationPermission === "granted" ? "알림 권한 허용됨" : "알림 허용";
-      notifyBtn.className = notificationPermission === "granted" ? "secondary" : "";
-      notifyBtn.disabled = notificationPermission === "granted" ? true : false;
-      notifyBtn.onclick = () => {
-        chrome.runtime.sendMessage({ type: "requestNotificationPermission" }, (res) => {
-          if (res && res.ok) notificationPermission = res.permission;
-          render();
-        });
-      };
-      btns.appendChild(notifyBtn);
-
-      app.appendChild(btns);
-
-      // 제안 메시지 (활성 시간 기준)
-      const activeMin = today.active / 60000;
-      const sug = document.createElement("div");
-      sug.className = "suggestion";
-      if (session && !session.paused) {
-        if (activeMin < 5) sug.textContent = "짧게 보고 있어요.";
-        else if (activeMin < 30) sug.textContent = "적당히 보고 있어요.";
-        else if (activeMin < 60) sug.textContent = "적지 않게 보고 있어요. 잠깐 쉬어 볼까요?";
-        else if (activeMin < 90) sug.textContent = "꽤 오래 보고 있어요. 잠깐 멈추고 정리해 볼까요?";
-        else sug.textContent = "오래 보고 있어요. 잠깐 멈추고 상황을 정리해 보세요.";
-      } else {
-        sug.textContent = "기록 중이지 않아요.";
-      }
-      app.appendChild(sug);
-    });
+    );
   }
 
-  // 자동 시작 메시지 보내기 (백그라운드 준비 여부와 무관하게 팝업은 먼저 렌더링)
-  chrome.runtime.sendMessage({ type: "autoStart" });
-  render();
-
-  // 저장소 변경 시 팝업 다시 그리기 (깜빡임 방지: 1초마다 강제 리렌더 대신 변경 시에만)
-  chrome.storage.onChanged.addListener((changes, namespace) => {
-    if (namespace === "local") render();
+  chrome.storage.local.get({ settings: DEFAULT_SETTINGS }, (res) => {
+    currentSettings = { ...DEFAULT_SETTINGS, ...(res.settings || {}) };
+    applySettingsToForm(currentSettings);
   });
 
-  // 설정 저장
-  saveSettingsBtn.onclick = () => {
-    const idleTimeout = parseInt(idleTimeoutEl.value, 10);
-    const activeMode = activeModeEl.value;
-    const thresholds = thresholdsEl.value.split(",").map(s => parseInt(s, 10)).filter(n => !isNaN(n));
-    const settings = {
-      idleTimeout,
-      activeMode,
-      thresholds,
-      autoExportOnStop: autoExportOnStopEl.checked,
-      autoExportDaily: autoExportDailyEl.checked
+  if (saveSettingsBtn) {
+    saveSettingsBtn.onclick = () => {
+      const next = {
+        ...currentSettings,
+        idleTimeout: Math.max(10, parseInt(idleTimeoutEl?.value, 10) || 60),
+        activeMode: activeModeEl?.value || "activity",
+        thresholds: (thresholdsEl?.value || "15,30,60,90,120")
+          .split(",")
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => Number.isFinite(n) && n > 0),
+        autoExportOnStop: !!autoExportOnStopEl?.checked,
+        autoExportDaily: !!autoExportDailyEl?.checked,
+        notifyOnStart: true,
+        notifyOnThresholds: true,
+        notifyOnStop: true
+      };
+      currentSettings = next;
+      chrome.storage.local.set({ settings: next }, () => {
+        if (saveNoteEl) saveNoteEl.textContent = "저장했어요!";
+        render();
+      });
     };
-    chrome.storage.local.set({ settings }, () => render());
-  };
-  resetSettingsBtn.onclick = () => {
-    chrome.storage.local.set({ settings: DEFAULT_SETTINGS }, () => {
-      idleTimeoutEl.value = DEFAULT_SETTINGS.idleTimeout;
-      activeModeEl.value = DEFAULT_SETTINGS.activeMode;
-      thresholdsEl.value = DEFAULT_SETTINGS.thresholds;
-      if (autoExportOnStopEl) autoExportOnStopEl.checked = DEFAULT_SETTINGS.autoExportOnStop;
-      if (autoExportDailyEl) autoExportDailyEl.checked = DEFAULT_SETTINGS.autoExportDaily;
-    });
-  };
+  }
 
-  // 알림 권한 초기 읽기
-  if (chrome.notifications && chrome.notifications.permission) {
-    notificationPermission = chrome.notifications.permission;
-  } else {
-    notificationPermission = "default";
+  if (resetSettingsBtn) {
+    resetSettingsBtn.onclick = () => {
+      currentSettings = { ...DEFAULT_SETTINGS };
+      applySettingsToForm(currentSettings);
+      chrome.storage.local.set({ settings: currentSettings }, () => {
+        if (saveNoteEl) saveNoteEl.textContent = "기본값으로 되돌렸어요!";
+        render();
+      });
+    };
   }
-  if (notifyStatusEl) {
-    notifyStatusEl.textContent = notificationPermission;
-    notifyStatusEl.className = notificationPermission === "granted" ? "perm-yes" : "perm-no";
-  }
+
+  sendMsg({ type: "getNotificationLevel" }, (res) => {
+    if (res && res.permission) permLevel = res.permission;
+    render();
+  });
+  sendMsg({ type: "autoStart" }, () => render());
+  render();
+
+  setInterval(render, 1000);
 });

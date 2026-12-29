@@ -4,78 +4,130 @@
 <meta charset="utf-8">
 <title>거래소 시간 기록</title>
 <style>
-  body { margin: 0; padding: 12px; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 14px; color: #1a1a1a; background: #f5f7fa; min-width: 300px; }
-  h1 { margin: 0 0 8px; font-size: 17px; }
-  .row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
-  .label { color: #555; }
-  .value { font-weight: 700; color: #1a1a1a; }
-  .stats { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-  .suggestion { color: #0a7c5a; font-size: 13px; background: #e6f4ee; border: 1px solid #bfe6d8; border-radius: 8px; padding: 8px; margin-bottom: 10px; }
-  .status { color: #555; font-size: 13px; margin-bottom: 8px; }
-  .status.run { color: #0a7c5a; font-weight: 700; }
-  .status.pause { color: #a35a12; font-weight: 700; }
-  .status.wait { color: #666; }
-  .status .hours { font-weight: 700; }
-  .status .sec { color: #666; font-size: 12px; margin-left: 4px; }
-  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-  button { background: #1a73e8; color: #fff; border: none; border-radius: 6px; padding: 8px 12px; font-size: 13px; cursor: pointer; min-width: 80px; white-space: nowrap; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 13px;
+    color: #1a1a1a;
+    background: #f5f7fa;
+    width: 340px;
+  }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .header h1 { margin: 0; font-size: 16px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+  .badge.run { background: #e6f4ee; color: #0a7c5a; }
+  .badge.pause { background: #fef3e2; color: #a35a12; }
+  .badge.wait { background: #e8eaed; color: #555; }
+  .domain { font-size: 12px; color: #555; margin-bottom: 10px; }
+  .today { display: flex; gap: 8px; margin-bottom: 10px; }
+  .time-display {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1a1a1a;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .time-display .time-value {
+    color: #0a7c5a;
+    font-size: 22px;
+    font-weight: 800;
+    margin-left: auto;
+  }
+  .box {
+    flex: 1;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .box .k { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .box .v { font-size: 17px; font-weight: 700; color: #1a1a1a; }
+  .box .s { font-size: 11px; color: #777; margin-top: 2px; }
+  .suggestion {
+    color: #0a7c5a;
+    font-size: 12px;
+    background: #e6f4ee;
+    border: 1px solid #bfe6d8;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  button {
+    background: #1a73e8;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
   button:hover { background: #1765cc; }
-  button.secondary { background: #e8eaed; color: #333; }
+  button.secondary { background: #e8eaed; color: #222; }
+  button.secondary:hover { background: #dadce0; }
   button.danger { background: #d93025; color: #fff; }
-  button:disabled { background: #ccc; color: #ccc; cursor: default; }
-  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .settings { margin-top: 14px; padding: 10px; background: #f0f2f5; border: 1px solid #d0d7de; border-radius: 8px; }
-  .settings summary { cursor: pointer; font-size: 13px; color: #1a73e8; }
-  .settings details[open] summary { margin-bottom: 8px; }
-  .set-row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
-  .set-row label { font-size: 13px; color: #555; }
-  input[type="number"] { width: 80px; font-size: 13px; padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
-  select { width: 160px; font-size: 13px; padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
-  .note { font-size: 11px; color: #666; margin-top: 6px; }
-  .perm-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-  .perm-row button { min-width: 100px; }
+  button.danger:hover { background: #b3261e; }
+  .perm-line { font-size: 11px; color: #555; margin-bottom: 8px; }
   .perm-yes { color: #0a7c5a; font-weight: 700; }
-  .perm-no { color: #d93025; }
-  .today { display: flex; gap: 14px; }
-  .today .box { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 10px; flex: 1; }
-  .today .box .v { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .perm-no { color: #d93025; font-weight: 700; }
+  .settings { padding: 10px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; }
+  .settings summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #1a73e8; }
+  .set-row { display: flex; justify-content: space-between; align-items: center; margin: 7px 0; gap: 8px; }
+  .set-row label { font-size: 12px; color: #444; }
+  input[type="number"], input[type="text"], select {
+    font-size: 12px;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  input[type="number"] { width: 72px; }
+  input[type="text"] { width: 150px; }
+  select { width: 155px; }
+  .note { font-size: 11px; color: #666; margin-top: 6px; }
 </style>
 </head>
 <body>
-<div id="app"></div>
-<div class="settings">
-  <details>
-    <summary>설정</summary>
-    <div class="set-row">
-      <label>유휴 판정 시간(초)</label>
-      <input type="number" id="idleTimeout" min="10" max="300" step="10" value="60">
-    </div>
-    <div class="set-row">
-      <label>활성 기준</label>
-      <select id="activeMode">
-        <option value="activity">활동 필요 (마우스·스크롤·키 등)</option>
-        <option value="visibility">가시성만 (화면 보이면 활성)</option>
-      </select>
-    </div>
-    <div class="set-row">
-      <label>알람 임계치(분)</label>
-      <input type="text" id="thresholds" value="15,30,60,90,120" placeholder="쉼표로 구분">
-    </div>
-    <div class="set-row">
-      <label>세션 종료 시 자동 내보내기</label>
-      <input type="checkbox" id="autoExportOnStop">
-    </div>
-    <div class="set-row">
-      <label>매일 자정 자동 내보내기</label>
-      <input type="checkbox" id="autoExportDaily">
-    </div>
-    <div class="btn-row">
-      <button id="saveSettings" class="secondary">저장</button>
-      <button id="resetSettings" class="secondary">기본값으로</button>
-    </div>
-    <div class="note">변경하면 자동으로 저장돼요.</div>
-  </details>
-</div>
-<script src="popup.js"></script>
+  <div id="app"></div>
+
+  <div class="settings">
+    <details>
+      <summary>설정</summary>
+      <div class="set-row">
+        <label for="idleTimeout">유휴 판정 시간(초)</label>
+        <input type="number" id="idleTimeout" min="10" max="300" step="10" value="60">
+      </div>
+      <div class="set-row">
+        <label for="activeMode">활성 기준</label>
+        <select id="activeMode">
+          <option value="activity">활동 필요 (마우스·키 등)</option>
+          <option value="visibility">가시성만 (보이면 활성)</option>
+        </select>
+      </div>
+      <div class="set-row">
+        <label for="thresholds">알람 임계치(분)</label>
+        <input type="text" id="thresholds" value="15,30,60,90,120" placeholder="예: 15,30,60">
+      </div>
+      <div class="set-row">
+        <label for="autoExportDaily">매일 자정 자동 내보내기</label>
+        <input type="checkbox" id="autoExportDaily">
+      </div>
+      <div class="btn-row" style="margin-top:8px; margin-bottom:0;">
+        <button id="saveSettings" class="secondary">저장</button>
+        <button id="resetSettings" class="secondary">기본값으로</button>
+      </div>
+      <div class="note" id="saveNote">알림은 기본으로 켜져 있어요.</div>
+    </details>
+  </div>
+
+  <script src="popup.js"></script>
 </body>
 </html>

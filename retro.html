@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일주일 회고 — 웹 거래소 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</title>
+<style>
+  :root {
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --line: #1f2937;
+    --paper: #0f172a;
+    --soft: #0b1220;
+    --accent: #22c55e;
+    --warn: #facc15;
+    --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  @page { size: A4; margin: 16mm; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: #050a14;
+    color: var(--ink);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 16mm 18mm 14mm;
+    box-sizing: border-box;
+    page-break-after: always;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .page:last-child { page-break-after: auto; }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 15pt;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+  }
+  .eyebrow {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .lead {
+    margin: 0 0 10px;
+    padding: 10px 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    font-size: 10pt;
+    line-height: 1.55;
+  }
+  section { margin-top: 14px; }
+  h2 {
+    margin: 0 0 6px;
+    font-size: 11.5pt;
+    font-weight: 700;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  h2 .num {
+    display: inline-block;
+    min-width: 1.6em;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  h3 {
+    margin: 10px 0 4px;
+    font-size: 10pt;
+    font-weight: 700;
+    color: #bbf7d0;
+  }
+  p { margin: 0 0 6px; }
+  .one-line {
+    margin: 0 0 10px;
+    padding: 10px 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 10.5pt;
+  }
+  .one-line strong { color: var(--accent); }
+  .table-wrap { margin: 6px 0 4px; overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.3pt;
+    line-height: 1.4;
+  }
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 8.5pt;
+    color: var(--muted);
+    padding: 0 0 4px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: top;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  thead th {
+    background: #14532d;
+    color: #f0fdf4;
+    font-weight: 700;
+    font-size: 9pt;
+  }
+  tbody tr:nth-child(even) { background: #111c2e; }
+  tbody th[scope="row"] {
+    background: #12203a;
+    font-weight: 700;
+    width: 13%;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 8.5pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.sang { background: rgba(34,197,94,0.20); color: #86efac; border: 1px solid rgba(34,197,94,0.5); }
+  .badge.jung { background: rgba(250,204,21,0.16); color: #fde68a; border: 1px solid rgba(250,204,21,0.45); }
+  .badge.ha { background: rgba(248,113,113,0.16); color: #fca5a5; border: 1px solid rgba(248,113,113,0.45); }
+  .small { font-size: 8.8pt; color: var(--muted); margin-top: 6px; }
+  .page-footer {
+    position: running(pageFooter);
+    font-size: 8pt;
+    color: var(--muted);
+    text-align: center;
+  }
+  @media print {
+    body { background: #050a14; }
+    .page { box-shadow: none; border: none; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 1쪽 ===== -->
+<section class="page">
+  <p class="eyebrow">일주일 회고 인터뷰 결과</p>
+  <h1>웹 거래소(바이비트) 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화</h1>
+  <p class="lead">과제 한 줄: 「웹 거래소(바이비트) 접속 시간 기반 안내·경고 팝업 및 접속 시간 시각화」 — 담당: 문서 담당 (김진민 님이 topic.html을 직접 작성, 제 도움 일부)</p>
+
+  <section>
+    <h2><span class="num">1.</span>채점 기준 5개</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>채점 기준 5개 — 항목, 내 평가, 근거, 다음에 고칠 것</caption>
+        <thead>
+          <tr>
+            <th scope="col">항목</th>
+            <th scope="col" style="width:9%">내 평가</th>
+            <th scope="col">근거</th>
+            <th scope="col">다음에 고칠 것</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">동작 여부<br>(새로운 입력에도 동작했는지)</th>
+            <td><span class="badge jung">중</span></td>
+            <td>임계값 변경은 되지만, 브라우저 재시작 후 지난 알람이 일괄 재표시됨 — <strong>최소 5회 이상</strong> 확인. 변경한 임계값도 재시작 후 유지되지 않음을 확인. topic.html 팝업 유형 설정("이미 표시한 임계값은 다시 표시하지 않아요, 중복 방지")와 다른 동작.</td>
+            <td>재시작 후 이미 표시한 단계는 다시 팝업하지 않도록 저장·불러오기 로직 수정</td>
+          </tr>
+          <tr>
+            <th scope="row">유의미 여부<br>(없을 때보다 나아진 것)</th>
+            <td><span class="badge jung">중</span></td>
+            <td>확장 프로그램 팝업에서 접속 시간을 시각적으로 확인할 수 있음. 알림으로 접속 시간 바로 인지, 팝업 멘트가 기분전환·스트레칭 등 행동 전환의 시발점이 된 경험 있음. 다만 현황판 지표(접속 시간 추적 정확도·팝업 표시 시점 적절성·사용자 설정 변경 편의성)의 <strong>지금 값은 모두 "아직"</strong>이어서 숫자로 확인되지는 않음.</td>
+            <td>각 지표 값을 실제로 측정해 '없을때보다 나아졌는지'를 숫자로 확인</td>
+          </tr>
+          <tr>
+            <th scope="row">PoC 증거<br>(어떤 지표로 몇 건을 검증했는지)</th>
+            <td><span class="badge jung">중</span></td>
+            <td>접속 시간 추적: 실제 접속 시간 오차 비교가 아니라, 최초 접속 후 추적 시작까지 지연을 <strong>5~6건</strong> 비교, 약 <strong>5~7초</strong> 지연 확인. 임계값 변경 후 적용은 되지만 재시작 후 유지되지 않음 확인. topic.html 측정 방법("실제 접속 시간과 초단위 추적 시간의 오차 비교")과는 다른 확인 방식.</td>
+            <td>오차 비교 방식으로 재측정하고 건수·결과 기록</td>
+          </tr>
+          <tr>
+            <th scope="row">사용자 경험<br>(입력 과정에서 고민한 것)</th>
+            <td><span class="badge ha">하</span></td>
+            <td>팝업 문구를 휴머감 있게, 시점별로 필요한 내용으로 구성하려고 고민함. 시각화에서 시간 크기·버튼 위치·표시 항목 수를 최적화하려고 고민함. 그러나 버튼 생성·삭제, 팝업 알람 과정에서 의도와 다른 결과물이 계속 나오고 개선이 안 되는 문제를 <strong>상당한 시간</strong> 경험함. 그로 인해 다른 도구로 직접 파일 내용을 변경해 수정한 부분이 있음.</td>
+            <td>버튼·팝업 과정이 의도와 다르게 나오는 원인 파악과 수정</td>
+          </tr>
+          <tr>
+            <th scope="row">서비스 디자인<br>(AI 기본 디자인에서 바꾼 곳)</th>
+            <td><span class="badge jung">중</span></td>
+            <td>topic.html 기본 설계(계단식 임계값 60·120·180분, 안내·경고 구분, 초단위 시각화, 하루 기준 누적, 중복 방지)를 거의 그대로 구현. 바꾼 곳 거의 없음. topic.html을 직접 작성(제 도움 일부). 팝업 문구 톤과 시각화 표현에서 소폭 손봄.</td>
+            <td>큰 구조 변경은 없으나, 첫단추 점검을 통해 근본 원인 확인 필요</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">현황판 지표 지금 값(접속 시간 추적 정확도 · 팝업 표시 시점 적절성 · 사용자 설정 변경 편의성)은 모두 "아직". 채점표(eval/score.html) 현재 점수: 1차 0/10 · 2차 0/10, 미판정 10건.</p>
+  </section>
+</section>
+
+<!-- ===== 2쪽 ===== -->
+<section class="page">
+  <p class="eyebrow">일주일 회고 인터뷰 결과</p>
+  <h1>KPT · 2주차에 가져갈 것</h1>
+  <p class="lead">모든 답변은 김진민 님이 말한 내용과 파일(현황판 index.html · 주제 page topic.html · 채점표 eval/score.html)에 있는 숫자만 적었습니다.</p>
+
+  <section>
+    <h2><span class="num">2.</span>KPT</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>Keep · Problem · Try — 각 3개 이내</caption>
+        <thead>
+          <tr><th scope="col" style="width:12%">구분</th><th scope="col">내용</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Keep<br>(2주차에도 계속할 것)</th>
+            <td>
+              <strong>1.</strong> 팝업 문구를 휴머감 있게, 시간·상황에 맞는 임팩 있는 문구로 계속 개선<br>
+              <strong>2.</strong> 시각화에서 시간 크기·버튼 위치·표시 항목 수를 최적화한 방식 — 시간은 상시 상단에 떠 있게 만들어 계속 시각화 가능하게<br>
+              <strong>3.</strong> 하루 기준 누적·날짜 바뀌면 초기화하는 구조 — 사용자 데이터를 기반으로 최적 구간·갱신 시점을 개선해 나가는 방향
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Problem<br>(막힌 것과 원인)</th>
+            <td>
+              <strong>①</strong> 브라우저 재시작 후 지난 알람이 일괄 재표시되는 문제 — <strong>최소 5회 이상</strong> 확인, 원인은 모름. 첫단추(초기 개발 환경·로직)와 관련 있다고 느낌<br>
+              <strong>②</strong> 변경한 임계값·설정값이 브라우저 재시작 후 유지되지 않는 문제 — 확인했음, 원인은 모름. 첫단추와 관련 있다고 느낌<br>
+              <strong>③</strong> 버튼 생성·삭제, 팝업 알람 과정에서 의도와 다른 결과물이 계속 나오고 개선이 안 된 문제 — 상당한 시간 경험, 원인은 모름. 첫단추와 관련 있다고 느낌<br>
+              <span class="small">참고: 최초 접속 후 5~7초 추적 시작 지연도 5~6건 확인, 원인은 모름.</span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Try<br>(2주차에 해 볼 행동과 확인 방법)</th>
+            <td>
+              <strong>1.</strong> 지난 알람 재표시 문제 — chrome.storage.local에 팝업 표시 이력을 제대로 저장하고, 재시작 시 이미 표시한 단계는 다시 표시하지 않도록 로직 수정. 확인: 재시작 후 지난 알람이 다시 안 나오는지 테스트<br>
+              <strong>2.</strong> 설정값 재시작 후 유지 문제 — 변경한 임계값·설정값이 저장·불러오기 체인에서 누락되지 않는지 점검. 확인: 변경 후 재시작해서 값이 유지되는지 테스트<br>
+              <strong>3.</strong> 첫단추 점검 — 초기 설계와 개발 환경을 다시 검토하고 근본 원인을 찾기 위한 코드 리뷰·구조 점검. 확인: 코드 리뷰 후 문제점 식별, 수정 후 재테스트
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">3.</span>2주차에 가져갈 것 한 줄</h2>
+    <p class="one-line"><strong>접속 시간 추적 정확도 · 팝업 표시 시점 적절성 · 사용자 설정 변경 편의성을 실제로 측정해 지금 값 "아직"을 구체적인 숫자로 바꾸기. 재시작 후 알람 중복 표시·설정값 미유지 문제부터 원인을 찾아 고친다.</strong></p>
+  </section>
+
+  <p class="small">채점표(eval/score.html) 현재 상태 — 1차 0/10 · 2차 0/10, 미판정 10건. 현황판 지표 지금 값(접속 시간 추적 정확도 · 팝업 표시 시점 적절성 · 사용자 설정 변경 편의성)은 모두 "아직". 목표 값은 기준선 7일 측정 후 확정.</p>
+</section>
+
+</body>
+</html>
